@@ -1,0 +1,244 @@
+<!-- WorkProvider360 - Multi-tenant SaaS platform. Do NOT change without discussing with the software engineer. -->
+<div class="wp-card">
+  <div class="flex items-start justify-between gap-4">
+    <div>
+      <h3 class="text-base font-bold text-slate-900">Smart Scheduler</h3>
+      <p class="mt-1 text-sm text-slate-500">Fills open shifts for one office and up to 14 days at a time. Hard rules (skills, availability, time off, overlaps, hour limits, travel) are never broken; the weights below decide who is preferred. Nothing changes until someone applies the proposals.</p>
+    </div>
+    @if (!canEdit()) {
+      <span class="shrink-0 rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-500">Read only</span>
+    }
+  </div>
+
+  @if (loading()) {
+    <p class="mt-4 text-sm text-slate-400">Loading…</p>
+  } @else if (loadError()) {
+    <div class="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+      {{ loadError() }}
+      <button type="button" (click)="load()" class="ml-2 font-semibold underline">Try again</button>
+    </div>
+  } @else if (form(); as f) {
+    <fieldset [disabled]="!canEdit() || saving()" class="contents">
+      <!-- Switch -->
+      <div class="mt-6 space-y-3">
+        <label class="flex cursor-pointer items-center justify-between gap-4 rounded-xl border border-slate-200 px-4 py-3 hover:bg-slate-50">
+          <div>
+            <p class="text-sm font-semibold text-slate-800">Smart Scheduler</p>
+            <p class="text-xs text-slate-500">When off, the Smart Scheduler page and the scheduler's "Find replacement" button are hidden (this tab stays so it can be turned back on).</p>
+          </div>
+          <input type="checkbox" class="h-5 w-5 shrink-0 rounded border-slate-300 text-brand-600 focus:ring-brand-500"
+            [ngModel]="f.enabled" (ngModelChange)="patch({ enabled: $event })" />
+        </label>
+      </div>
+
+      <!-- Goal + weights -->
+      <div class="mt-6 space-y-3">
+        <h4 class="text-sm font-bold text-slate-800">Default goal and weights</h4>
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div>
+            <label class="wp-label" for="ss-goal">Default goal</label>
+            <select id="ss-goal" class="wp-input" [ngModel]="f.defaultGoal" (ngModelChange)="patch({ defaultGoal: $event })">
+              @for (g of goals; track g.value) { <option [value]="g.value">{{ g.label }}</option> }
+            </select>
+            <p class="mt-1 text-xs text-slate-400">Selected when a run is set up. "Custom" uses the weights below.</p>
+          </div>
+        </div>
+        <div class="rounded-xl border border-slate-200 p-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <p class="text-sm font-semibold text-slate-800">Weights <span class="ml-1 text-xs font-normal text-slate-400">(0–100 each; only their proportions matter — total {{ weightTotal() }})</span></p>
+            @if (canEdit()) {
+              <button type="button" (click)="resetWeights()" class="text-xs font-semibold text-brand-700 hover:text-brand-800">Reset to recommended</button>
+            }
+          </div>
+          <div class="mt-3 grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2">
+            @for (k of weightKeys; track k.key) {
+              <div>
+                <div class="flex items-baseline justify-between text-xs">
+                  <label class="font-semibold text-slate-700" [for]="'ss-w-' + k.key">{{ k.label }}</label>
+                  <span class="font-bold text-slate-700">{{ f.weights[k.key] }}</span>
+                </div>
+                <input [id]="'ss-w-' + k.key" type="range" min="0" max="100" step="1" class="mt-1 w-full accent-brand-600"
+                  [ngModel]="f.weights[k.key]" (ngModelChange)="patchWeight(k.key, $event)" />
+                <p class="text-[11px] text-slate-400">{{ k.hint }}</p>
+              </div>
+            }
+          </div>
+        </div>
+      </div>
+
+      <!-- Limits -->
+      <div class="mt-6 space-y-3">
+        <h4 class="text-sm font-bold text-slate-800">Limits</h4>
+        <p class="-mt-2 text-xs text-slate-500">Agency defaults. Each caregiver can have their own hours and travel limits on the Smart Scheduler page (Caregivers tab).</p>
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <div>
+            <label class="wp-label" for="ss-travel">Maximum travel (km)</label>
+            <input id="ss-travel" type="number" class="wp-input" min="1" max="200" step="1" [ngModel]="f.maxTravelKm" (ngModelChange)="patch({ maxTravelKm: $event })" />
+            <p class="mt-1 text-xs text-slate-400">Home to client, straight line (1–200).</p>
+          </div>
+          <div>
+            <label class="wp-label" for="ss-buffer">Buffer between visits (min)</label>
+            <input id="ss-buffer" type="number" class="wp-input" min="0" max="120" step="5" [ngModel]="f.bufferMinutes" (ngModelChange)="patch({ bufferMinutes: $event })" />
+            <p class="mt-1 text-xs text-slate-400">Gap needed between two visits (0–120).</p>
+          </div>
+          <div>
+            <label class="wp-label" for="ss-newvisits">New visits per caregiver</label>
+            <input id="ss-newvisits" type="number" class="wp-input" min="1" max="100" step="1" [ngModel]="f.maxNewVisitsPerCaregiver" (ngModelChange)="patch({ maxNewVisitsPerCaregiver: $event })" />
+            <p class="mt-1 text-xs text-slate-400">At most this many new visits in one plan (1–100).</p>
+          </div>
+          <div>
+            <label class="wp-label" for="ss-day">Maximum hours per day</label>
+            <input id="ss-day" type="number" class="wp-input" min="1" max="24" step="0.5" [ngModel]="f.maxHoursPerDay" (ngModelChange)="patch({ maxHoursPerDay: $event })" />
+            <p class="mt-1 text-xs text-slate-400">1–24</p>
+          </div>
+          <div>
+            <label class="wp-label" for="ss-week">Maximum hours per week</label>
+            <input id="ss-week" type="number" class="wp-input" min="1" max="100" step="0.5" [ngModel]="f.maxHoursPerWeek" (ngModelChange)="patch({ maxHoursPerWeek: $event })" />
+            <p class="mt-1 text-xs text-slate-400">Hard cap, never exceeded (1–100).</p>
+          </div>
+          <div>
+            <label class="wp-label" for="ss-ot">Overtime after (hours / week)</label>
+            <input id="ss-ot" type="number" class="wp-input" min="1" max="100" step="0.5" [ngModel]="f.overtimeWeeklyHours" (ngModelChange)="patch({ overtimeWeeklyHours: $event })" />
+            <p class="mt-1 text-xs text-slate-400">The overtime threshold (1–100).</p>
+          </div>
+          <div class="sm:col-span-3">
+            <label class="wp-label" for="ss-otpolicy">Overtime</label>
+            <select id="ss-otpolicy" class="wp-input" [ngModel]="f.overtimePolicy" (ngModelChange)="patch({ overtimePolicy: $event })">
+              @for (p of overtimePolicies; track p.value) { <option [value]="p.value">{{ p.label }}</option> }
+            </select>
+          </div>
+          <div>
+            <label class="wp-label" for="ss-hdef">Default plan length (days)</label>
+            <input id="ss-hdef" type="number" class="wp-input" min="1" max="14" step="1" [ngModel]="f.defaultHorizonDays" (ngModelChange)="patch({ defaultHorizonDays: $event })" />
+            <p class="mt-1 text-xs text-slate-400">1–14, not more than the longest plan.</p>
+          </div>
+          <div>
+            <label class="wp-label" for="ss-hmax">Longest plan (days)</label>
+            <input id="ss-hmax" type="number" class="wp-input" min="1" max="14" step="1" [ngModel]="f.maxHorizonDays" (ngModelChange)="patch({ maxHorizonDays: $event })" />
+            <p class="mt-1 text-xs text-slate-400">1–14</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Policies -->
+      <div class="mt-6 space-y-3">
+        <h4 class="text-sm font-bold text-slate-800">Policies</h4>
+        <label class="flex cursor-pointer items-center justify-between gap-4 rounded-xl border border-slate-200 px-4 py-3 hover:bg-slate-50">
+          <div>
+            <p class="text-sm font-semibold text-slate-800">Respect preferred caregivers</p>
+            <p class="text-xs text-slate-500">A caregiver the client marked as preferred gets full continuity points.</p>
+          </div>
+          <input type="checkbox" class="h-5 w-5 shrink-0 rounded border-slate-300 text-brand-600 focus:ring-brand-500"
+            [ngModel]="f.respectPreferred" (ngModelChange)="patch({ respectPreferred: $event })" />
+        </label>
+        <div class="rounded-xl border border-slate-200 px-4 py-3">
+          <label class="text-sm font-semibold text-slate-800" for="ss-compliance">Overdue training</label>
+          <p class="text-xs text-slate-500">What to do when a caregiver has overdue training.</p>
+          <select id="ss-compliance" class="wp-input mt-2" [ngModel]="f.compliancePolicy" (ngModelChange)="patch({ compliancePolicy: $event })">
+            @for (p of compliancePolicies; track p.value) { <option [value]="p.value">{{ p.label }}</option> }
+          </select>
+        </div>
+        <label class="flex cursor-pointer items-center justify-between gap-4 rounded-xl border border-slate-200 px-4 py-3 hover:bg-slate-50">
+          <div>
+            <p class="text-sm font-semibold text-slate-800">Re-plan assigned shifts by default</p>
+            <p class="text-xs text-slate-500">Off = only open shifts are filled. On = assigned shifts may be proposed for someone better too.</p>
+          </div>
+          <input type="checkbox" class="h-5 w-5 shrink-0 rounded border-slate-300 text-brand-600 focus:ring-brand-500"
+            [ngModel]="f.replanAssignedDefault" (ngModelChange)="patch({ replanAssignedDefault: $event })" />
+        </label>
+        <label class="flex cursor-pointer items-center justify-between gap-4 rounded-xl border border-slate-200 px-4 py-3 hover:bg-slate-50">
+          <div>
+            <p class="text-sm font-semibold text-slate-800">Notify caregivers when applied</p>
+            <p class="text-xs text-slate-500">Caregivers get the usual "You got the shift" notification; a caregiver who loses a re-planned visit is told too.</p>
+          </div>
+          <input type="checkbox" class="h-5 w-5 shrink-0 rounded border-slate-300 text-brand-600 focus:ring-brand-500"
+            [ngModel]="f.notifyCaregiversOnApply" (ngModelChange)="patch({ notifyCaregiversOnApply: $event })" />
+        </label>
+      </div>
+
+      <!-- AI -->
+      <div class="mt-6 space-y-3">
+        <h4 class="text-sm font-bold text-slate-800">AI assist</h4>
+        <label class="flex cursor-pointer items-center justify-between gap-4 rounded-xl border border-slate-200 px-4 py-3 hover:bg-slate-50">
+          <div>
+            <p class="text-sm font-semibold text-slate-800">Ask AI and run summaries</p>
+            <p class="text-xs text-slate-500">Lets people type requests in plain English and adds a short summary to each run. Names are replaced with codes before anything is sent to the AI, and prompts are not stored. The schedule itself is always worked out without AI.</p>
+          </div>
+          <input type="checkbox" class="h-5 w-5 shrink-0 rounded border-slate-300 text-brand-600 focus:ring-brand-500"
+            [ngModel]="f.aiAssistEnabled" (ngModelChange)="patch({ aiAssistEnabled: $event })" />
+        </label>
+      </div>
+
+      <!-- Retention -->
+      <div class="mt-6 space-y-3">
+        <h4 class="text-sm font-bold text-slate-800">Retention</h4>
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <div>
+            <label class="wp-label" for="ss-ret">Keep runs (days)</label>
+            <input id="ss-ret" type="number" class="wp-input" min="7" max="365" step="1" [ngModel]="f.runRetentionDays" (ngModelChange)="patch({ runRetentionDays: $event })" />
+            <p class="mt-1 text-xs text-slate-400">7–365. Applied visits stay in the schedule.</p>
+          </div>
+        </div>
+      </div>
+    </fieldset>
+
+    @if (canEdit() && errors().length) {
+      <ul class="mt-4 list-disc space-y-0.5 rounded-xl border border-red-200 bg-red-50 py-3 pl-8 pr-4 text-sm text-red-700">
+        @for (e of errors(); track e) { <li>{{ e }}</li> }
+      </ul>
+    }
+    @if (serverErrors().length) {
+      <ul class="mt-4 list-disc space-y-0.5 rounded-xl border border-red-200 bg-red-50 py-3 pl-8 pr-4 text-sm text-red-700">
+        @for (e of serverErrors(); track $index) { <li>{{ e }}</li> }
+      </ul>
+    }
+
+    <div class="mt-6 flex flex-wrap items-center justify-between gap-3">
+      <p class="text-xs text-slate-400">
+        @if (settings()?.updatedOn) { Last changed {{ utc(settings()!.updatedOn) | date: 'medium' }} }
+      </p>
+      @if (canEdit()) {
+        <div class="flex gap-2">
+          @if (dirty()) {
+            <button type="button" (click)="reset()" class="wp-btn-ghost" [disabled]="saving()">Discard</button>
+          }
+          <button type="button" (click)="save()" class="wp-btn-primary" [disabled]="saving() || !dirty() || errors().length > 0">
+            @if (saving()) {
+              <svg class="h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"/></svg>
+            } @else { Save Smart Scheduler Settings }
+          </button>
+        </div>
+      }
+    </div>
+
+    <!-- Access -->
+    @if (canManageAccess()) {
+      <div class="mt-8 space-y-3 border-t border-slate-100 pt-6">
+        <h4 class="text-sm font-bold text-slate-800">Role Access Levels</h4>
+        <p class="-mt-2 text-xs text-slate-500">Super Admins always have full access. Read = run the Smart Scheduler, see results and history and rank replacements; Write = also reject or swap proposals, edit time off, limits and these settings. Applying proposals or assigning a replacement also needs Write access to scheduling. Admins and Managers see their own office only.</p>
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          @if (isSuperAdmin()) {
+            <div>
+              <label class="wp-label" for="ss-admin">Admin Access</label>
+              <select id="ss-admin" class="wp-input" [ngModel]="adminAccess()" (ngModelChange)="adminAccess.set($event)" [disabled]="savingAccess()">
+                @for (l of levels; track l) { <option [value]="l">{{ l }}</option> }
+              </select>
+            </div>
+          }
+          <div>
+            <label class="wp-label" for="ss-manager">Manager Access</label>
+            <select id="ss-manager" class="wp-input" [ngModel]="managerAccess()" (ngModelChange)="managerAccess.set($event)" [disabled]="savingAccess()">
+              @for (l of levels; track l) { <option [value]="l">{{ l }}</option> }
+            </select>
+          </div>
+        </div>
+        <div class="flex justify-end gap-2">
+          @if (accessDirty()) {
+            <button type="button" (click)="resetAccess()" class="wp-btn-ghost" [disabled]="savingAccess()">Discard</button>
+          }
+          <button type="button" (click)="saveAccess()" class="wp-btn-primary" [disabled]="savingAccess() || !accessDirty()">Save Access</button>
+        </div>
+      </div>
+    }
+  }
+</div>

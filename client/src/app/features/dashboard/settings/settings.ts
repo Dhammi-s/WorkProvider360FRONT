@@ -40,6 +40,8 @@ import { MessageSettingsTab } from './message-settings/message-settings';
 import { MessageService } from '../../../core/services/message.service';
 import { SafetyService } from '../../../core/services/safety.service';
 import { SafetySettingsCard } from './safety-settings/safety-settings';
+import { SmartSchedulerService } from '../../../core/services/smart-scheduler.service';
+import { SmartSchedulerSettingsCard } from './smart-scheduler-settings/smart-scheduler-settings';
 
 /** Workspace settings: application form (SuperAdmin) + scheduling access & defaults. */
 interface SettingsTab {
@@ -50,7 +52,7 @@ interface SettingsTab {
 
 @Component({
   selector: 'app-settings',
-  imports: [FormsModule, RouterLink, Alert, LogoUploader, AgencyTimeZoneCard, EmailBannerUploader, SchedulingAutomationCard, CareAttributesSettings, BillingSettingsTab, MessageSettingsTab, SafetySettingsCard],
+  imports: [FormsModule, RouterLink, Alert, LogoUploader, AgencyTimeZoneCard, EmailBannerUploader, SchedulingAutomationCard, CareAttributesSettings, BillingSettingsTab, MessageSettingsTab, SafetySettingsCard, SmartSchedulerSettingsCard],
   templateUrl: './settings.html',
 })
 export class Settings {
@@ -91,6 +93,12 @@ export class Settings {
     const a = this.safetyService.access();
     return !!a && a.entitled && a.canView;
   });
+  // ---- Smart Scheduler (Settings ▸ Smart Scheduler, ADR-0012): entitled agency + view access; stays visible when switched off ----
+  private readonly smartSchedulerService = inject(SmartSchedulerService);
+  readonly showSmartScheduler = computed(() => {
+    const a = this.smartSchedulerService.access();
+    return !!a && a.entitled && a.canView;
+  });
   /** Stripe / QuickBooks OAuth return values (?stripe= / ?qbo=). */
   readonly stripeReturn = signal<string | null>(null);
   readonly qboReturn = signal<string | null>(null);
@@ -113,6 +121,8 @@ export class Settings {
       t.push({ id: 'messages', label: 'Messages', icon: 'M3 7a2 2 0 012-2h14a2 2 0 012 2v10a2 2 0 01-2 2H5a2 2 0 01-2-2V7zM3 7l9 6 9-6' });
     if (this.showSafety())
       t.push({ id: 'safety', label: 'Safety', icon: 'M12 3l8 3v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6l8-3zM12 8v4m0 4h.01' });
+    if (this.showSmartScheduler())
+      t.push({ id: 'smart-scheduler', label: 'Smart Scheduler', icon: 'M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.4 6.6L21 12l-6.6 2.4L12 21l-2.4-6.6L3 12l6.6-2.4L12 3z' });
     if (this.showClients_())
       t.push({ id: 'clients', label: 'Clients & Visits', icon: 'M17 20h5v-2a4 4 0 00-3-3.87M9 20H4v-2a4 4 0 013-3.87m6-1.13a4 4 0 10-4-4 4 4 0 004 4z' });
     if (this.showClients_())
@@ -466,6 +476,8 @@ export class Settings {
     this.messageService.loadAccess().pipe(takeUntilDestroyed()).subscribe();
     // Safety access decides whether the Safety tab is shown (entitled agencies only).
     this.safetyService.loadAccess().pipe(takeUntilDestroyed()).subscribe();
+    // Smart Scheduler access decides whether the Smart Scheduler tab is shown (entitled agencies only).
+    this.smartSchedulerService.loadAccess().pipe(takeUntilDestroyed()).subscribe();
     // ?tab=… opens that tab; ?stripe= / ?qbo= come back from the Stripe / QuickBooks connect flows.
     const q = this.route.snapshot.queryParamMap;
     this.pendingTab.set(q.get('tab'));

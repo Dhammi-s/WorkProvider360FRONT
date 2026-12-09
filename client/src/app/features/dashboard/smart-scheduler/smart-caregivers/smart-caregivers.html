@@ -1,0 +1,191 @@
+<!-- WorkProvider360 - Multi-tenant SaaS platform. Do NOT change without discussing with the software engineer. -->
+<div class="wp-card mt-4 overflow-hidden !p-0">
+  <div class="flex flex-wrap items-end justify-between gap-3 border-b border-slate-100 px-6 py-4">
+    <div class="flex flex-wrap items-end gap-3">
+      <div>
+        <label class="wp-label" for="sc-search">Caregiver</label>
+        <input id="sc-search" type="search" class="wp-input !py-2" placeholder="Search by name…" [ngModel]="search()" (ngModelChange)="search.set($event ?? '')" />
+      </div>
+      <label class="flex cursor-pointer items-center gap-2 pb-2 text-sm text-slate-600">
+        <input type="checkbox" class="h-4 w-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500" [ngModel]="onlyIssues()" (ngModelChange)="onlyIssues.set($event)" />
+        Only missing data ({{ issueCount() }})
+      </label>
+    </div>
+    <p class="max-w-md text-xs text-slate-400">Caregivers without a location, availability or skills get fewer (or no) proposals. Fix them in Team → the caregiver's profile.</p>
+  </div>
+
+  @if (needsOffice() && !officeId()) {
+    <div class="py-16 text-center text-sm text-slate-500">Pick an office in the setup above.</div>
+  } @else if (loading()) {
+    <div class="py-16 text-center text-sm text-slate-400">Loading…</div>
+  } @else if (error()) {
+    <div class="py-16 text-center text-sm text-red-600">{{ error() }} <button type="button" (click)="load()" class="ml-2 font-semibold underline">Try again</button></div>
+  } @else if (filtered().length === 0) {
+    <div class="py-16 text-center text-sm text-slate-500">No caregivers match.</div>
+  } @else {
+    <div class="max-h-[70vh] overflow-auto">
+      <table class="min-w-full divide-y divide-slate-100 text-sm">
+        <thead class="sticky top-0 z-10 bg-slate-50 text-left text-xs font-semibold uppercase tracking-wide text-slate-400">
+          <tr>
+            <th class="px-4 py-3">Caregiver</th>
+            <th class="px-4 py-3">Hours / day</th>
+            <th class="px-4 py-3">Hours / week</th>
+            <th class="px-4 py-3">Travel</th>
+            <th class="px-4 py-3">Upcoming time off</th>
+            <th class="px-4 py-3"></th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100">
+          @for (c of filtered(); track c.userId) {
+            <tr class="align-top hover:bg-slate-50/60">
+              <td class="px-4 py-3">
+                <p class="font-semibold text-slate-800">{{ c.fullName }}</p>
+                <div class="mt-1 flex flex-wrap gap-1">
+                  @if (!c.hasLocation) { <span class="rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-700">No location</span> }
+                  @if (!c.hasAvailability) { <span class="rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-700">No availability</span> }
+                  @if (c.skillCount === 0) { <span class="rounded-full bg-red-50 px-2 py-0.5 text-[11px] font-semibold text-red-700">No skills</span> }
+                </div>
+              </td>
+              <td class="px-4 py-3 text-slate-700" [class.text-slate-400]="c.maxHoursPerDay == null">{{ limitText(c.maxHoursPerDay, settings()?.maxHoursPerDay, 'h') }}</td>
+              <td class="px-4 py-3 text-slate-700" [class.text-slate-400]="c.maxHoursPerWeek == null">{{ limitText(c.maxHoursPerWeek, settings()?.maxHoursPerWeek, 'h') }}</td>
+              <td class="px-4 py-3 text-slate-700" [class.text-slate-400]="c.maxTravelKm == null">{{ limitText(c.maxTravelKm, settings()?.maxTravelKm, 'km') }}</td>
+              <td class="px-4 py-3 text-slate-700">{{ c.upcomingTimeOff }}</td>
+              <td class="whitespace-nowrap px-4 py-3 text-right">
+                @if (canManage()) {
+                  <button type="button" (click)="openLimits(c)" class="text-xs font-semibold text-brand-700 hover:text-brand-800">Limits</button>
+                }
+                <button type="button" (click)="toggleTimeOff(c)" class="ml-3 text-xs font-semibold text-brand-700 hover:text-brand-800">
+                  Time off {{ timeOffFor()?.userId === c.userId ? '▴' : '▾' }}
+                </button>
+              </td>
+            </tr>
+            @if (timeOffFor()?.userId === c.userId) {
+              <tr class="bg-slate-50/70">
+                <td colspan="6" class="px-4 py-3">
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <p class="text-xs font-bold uppercase tracking-wide text-slate-400">Time off · {{ c.fullName }}</p>
+                    <div class="flex items-center gap-3">
+                      <label class="flex cursor-pointer items-center gap-1.5 text-xs text-slate-600">
+                        <input type="checkbox" class="h-3.5 w-3.5 rounded border-slate-300 text-brand-600 focus:ring-brand-500" [ngModel]="includeCancelled()" (ngModelChange)="setIncludeCancelled($event)" />
+                        Show cancelled
+                      </label>
+                      @if (canManage()) {
+                        <button type="button" (click)="newTimeOff()" class="wp-btn-primary !px-3 !py-1.5 text-xs">Add time off</button>
+                      }
+                    </div>
+                  </div>
+                  @if (timeOffLoading()) {
+                    <p class="py-4 text-center text-xs text-slate-400">Loading…</p>
+                  } @else if (timeOff().length === 0) {
+                    <p class="py-4 text-center text-xs text-slate-500">No time off.</p>
+                  } @else {
+                    <ul class="mt-2 divide-y divide-slate-100 rounded-xl border border-slate-200 bg-white">
+                      @for (t of timeOff(); track t.timeOffId) {
+                        <li class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm" [class.opacity-60]="t.status === 'Cancelled'">
+                          <div>
+                            <p class="font-semibold text-slate-800">{{ wallDate(t.start) }} {{ wallTime(t.start) }} → {{ wallDate(t.end) }} {{ wallTime(t.end) }}</p>
+                            @if (t.reason) { <p class="text-xs text-slate-500">{{ t.reason }}</p> }
+                          </div>
+                          <div class="flex items-center gap-3">
+                            @if (t.status === 'Cancelled') {
+                              <span class="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-500">Cancelled</span>
+                            } @else if (canManage()) {
+                              <button type="button" (click)="editTimeOff(t)" class="text-xs font-semibold text-brand-700 hover:text-brand-800">Edit</button>
+                              <button type="button" (click)="cancelTarget.set(t)" class="text-xs font-semibold text-red-600 hover:text-red-700">Cancel</button>
+                            }
+                          </div>
+                        </li>
+                      }
+                    </ul>
+                    @if (timeOffTotal() > 10) {
+                      <app-paginator [total]="timeOffTotal()" [page]="timeOffPage()" [pageSize]="10" [pageSizeOptions]="[10]" (pageChange)="onTimeOffPage($event)" />
+                    }
+                  }
+                </td>
+              </tr>
+            }
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</div>
+
+<!-- Limits dialog -->
+@if (limitsFor(); as c) {
+  <div class="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true">
+    <div class="fixed inset-0 bg-slate-900/50" (click)="limitsFor.set(null)"></div>
+    <div class="relative z-10 w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
+      <h3 class="text-lg font-bold text-slate-900">Limits · {{ c.fullName }}</h3>
+      <p class="mt-1 text-sm text-slate-500">Leave a field blank to use the agency default. These limits are hard rules for the Smart Scheduler.</p>
+      <div class="mt-4 space-y-3">
+        <div>
+          <label class="wp-label" for="sc-day">Maximum hours per day</label>
+          <input id="sc-day" type="number" min="1" max="24" step="0.5" class="wp-input" [placeholder]="'Default ' + (settings()?.maxHoursPerDay ?? '')"
+            [ngModel]="limitsForm().maxHoursPerDay" (ngModelChange)="patchLimits({ maxHoursPerDay: $event })" />
+        </div>
+        <div>
+          <label class="wp-label" for="sc-week">Maximum hours per week</label>
+          <input id="sc-week" type="number" min="1" max="100" step="0.5" class="wp-input" [placeholder]="'Default ' + (settings()?.maxHoursPerWeek ?? '')"
+            [ngModel]="limitsForm().maxHoursPerWeek" (ngModelChange)="patchLimits({ maxHoursPerWeek: $event })" />
+        </div>
+        <div>
+          <label class="wp-label" for="sc-km">Maximum travel (km)</label>
+          <input id="sc-km" type="number" min="1" max="200" step="1" class="wp-input" [placeholder]="'Default ' + (settings()?.maxTravelKm ?? '')"
+            [ngModel]="limitsForm().maxTravelKm" (ngModelChange)="patchLimits({ maxTravelKm: $event })" />
+        </div>
+      </div>
+      @if (limitsError()) {
+        <p class="mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">{{ limitsError() }}</p>
+      }
+      <div class="mt-5 flex justify-end gap-2">
+        <button type="button" (click)="limitsFor.set(null)" class="wp-btn-ghost">Cancel</button>
+        <button type="button" (click)="saveLimits()" [disabled]="limitsBusy()" class="wp-btn-primary">Save</button>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- Time off dialog -->
+@if (timeOffForm(); as f) {
+  <div class="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true">
+    <div class="fixed inset-0 bg-slate-900/50" (click)="timeOffForm.set(null)"></div>
+    <div class="relative z-10 w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
+      <h3 class="text-lg font-bold text-slate-900">{{ f.timeOffId ? 'Edit time off' : 'Add time off' }}</h3>
+      <p class="mt-1 text-sm text-slate-500">{{ timeOffFor()?.fullName }} · office time. The Smart Scheduler never proposes visits that overlap it.</p>
+      <div class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div>
+          <label class="wp-label" for="sc-start">Start</label>
+          <input id="sc-start" type="datetime-local" class="wp-input" [ngModel]="f.start" (ngModelChange)="patchTimeOff({ start: $event ?? '' })" />
+        </div>
+        <div>
+          <label class="wp-label" for="sc-end">End</label>
+          <input id="sc-end" type="datetime-local" class="wp-input" [min]="f.start" [ngModel]="f.end" (ngModelChange)="patchTimeOff({ end: $event ?? '' })" />
+        </div>
+        <div class="sm:col-span-2">
+          <label class="wp-label" for="sc-reason">Reason (optional)</label>
+          <input id="sc-reason" type="text" maxlength="200" class="wp-input" placeholder="e.g. Vacation" [ngModel]="f.reason" (ngModelChange)="patchTimeOff({ reason: $event ?? '' })" />
+          <p class="mt-1 text-[11px] text-slate-400">Don't enter health details.</p>
+        </div>
+      </div>
+      @if (timeOffError()) {
+        <p class="mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">{{ timeOffError() }}</p>
+      }
+      <div class="mt-5 flex justify-end gap-2">
+        <button type="button" (click)="timeOffForm.set(null)" class="wp-btn-ghost">Cancel</button>
+        <button type="button" (click)="saveTimeOff()" [disabled]="timeOffBusy()" class="wp-btn-primary">Save</button>
+      </div>
+    </div>
+  </div>
+}
+
+@if (cancelTarget(); as t) {
+  <app-confirm-dialog
+    title="Cancel this time off?"
+    [message]="wallDate(t.start) + ' ' + wallTime(t.start) + ' → ' + wallDate(t.end) + ' ' + wallTime(t.end) + '. The caregiver can be proposed for visits in this period again.'"
+    confirmLabel="Cancel time off"
+    cancelLabel="Keep"
+    tone="danger"
+    (confirmed)="confirmCancel()"
+    (cancelled)="cancelTarget.set(null)" />
+}

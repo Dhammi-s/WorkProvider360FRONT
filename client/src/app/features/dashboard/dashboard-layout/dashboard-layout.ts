@@ -30,6 +30,7 @@ import { AuthorizationService } from '../../../core/services/authorization.servi
 import { BillingService } from '../../../core/services/billing.service';
 import { MessageService } from '../../../core/services/message.service';
 import { SafetyService } from '../../../core/services/safety.service';
+import { SmartSchedulerService } from '../../../core/services/smart-scheduler.service';
 import { MonitoringAuthService } from '../../monitoring/auth/monitoring-auth.service';
 
 interface NavItem {
@@ -54,6 +55,8 @@ interface NavItem {
   messages?: 'send' | 'view';
   /** Safety Intelligence (ADR-0011): entitled, switched on and the role can view. */
   safety?: boolean;
+  /** AI Smart Scheduler (ADR-0012): entitled, switched on and the role can view. */
+  smartScheduler?: boolean;
   /** Highlight only on an exact URL match (a section's landing page whose siblings live below it). */
   exact?: boolean;
   /** A group: shown as one sidebar row whose pages open in a hover flyout
@@ -89,6 +92,7 @@ export class DashboardLayout {
   private readonly billingService = inject(BillingService);
   private readonly messageService = inject(MessageService);
   private readonly safetyService = inject(SafetyService);
+  private readonly smartSchedulerService = inject(SmartSchedulerService);
   /** Separate Development Monitoring session (never mixed with the main-app auth). */
   private readonly monitoringAuth = inject(MonitoringAuthService);
 
@@ -115,6 +119,9 @@ export class DashboardLayout {
     const a = this.safetyService.access();
     return !!a && a.entitled && a.monitoringEnabled && a.canView;
   });
+
+  /** Smart Scheduler visibility: entitled agency, switched on, and the role can view. */
+  readonly smartSchedulerAllowed = this.smartSchedulerService.allowed;
 
   /** Custom messages: top-bar envelope (canSend), sidebar Messages (canView), red dot on recent failures. */
   readonly messagesCanSend = this.messageService.canSend;
@@ -160,6 +167,7 @@ export class DashboardLayout {
       this.authorizationService.loadAccess().subscribe();
       this.billingService.loadAccess().subscribe();
       this.safetyService.loadAccess().subscribe();
+      this.smartSchedulerService.loadAccess().subscribe();
     }
     // Message access (send / view / recent failures) for every staff role; force a fresh read per sign-in.
     this.messageService.loadAccess(true).subscribe();
@@ -219,6 +227,7 @@ export class DashboardLayout {
         { label: 'Scheduler', hint: 'Plan and manage visits', path: '/dashboard/scheduler', icon: 'M8 7V3m8 4V3M3 11h18M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z' },
         { label: 'Master Schedules', hint: 'Recurring visit patterns and publishing', path: '/dashboard/master-schedules', icon: 'M4 4v5h.6m14.8 2A8 8 0 004.6 9M20 20v-5h-.6M4.6 13a8 8 0 0014.8 2', roles: ['SuperAdmin', 'Admin', 'Manager'] },
         { label: 'Open Shifts', hint: 'Unassigned visits offered to caregivers', path: '/dashboard/open-shifts', icon: 'M12 8v4l3 3M3 12a9 9 0 1018 0 9 9 0 00-18 0zM16 3.5l2 2', roles: ['SuperAdmin', 'Admin', 'Manager', 'User'] },
+        { label: 'Smart Scheduler', hint: 'Fill open shifts automatically and review the proposals', path: '/dashboard/smart-scheduler', icon: 'M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.4 6.6L21 12l-6.6 2.4L12 21l-2.4-6.6L3 12l6.6-2.4L12 3z', roles: ['SuperAdmin', 'Admin', 'Manager'], smartScheduler: true },
         { label: 'Missed Clock-ins', hint: 'Visits with a missed clock-in or clock-out', path: '/dashboard/visit-exceptions', icon: 'M12 9v4m0 4h.01M10.3 3.9L1.8 18a2 2 0 001.7 3h17a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z', roles: ['SuperAdmin', 'Admin', 'Manager'] },
         { label: 'Live Map', hint: 'Track caregivers in real time', path: '/dashboard/live-map', icon: 'M9 20l-5.4 1.8a1 1 0 01-1.3-1V5.5a1 1 0 01.7-1L9 3m0 17l6-2m-6 2V3m6 15l5.4 1.8a1 1 0 001.3-1V4.5a1 1 0 00-.7-1L15 1.7m0 16.3V3.7m0 0L9 3M12 11a2 2 0 100-4 2 2 0 000 4z', roles: ['SuperAdmin', 'Admin', 'Manager'] },
       ],
@@ -282,6 +291,7 @@ export class DashboardLayout {
     const billingOk = this.billingAllowed();
     const messagesOk = this.messagesCanView();
     const safetyOk = this.safetyAllowed();
+    const smartOk = this.smartSchedulerAllowed();
     const visible = (item: NavItem) =>
       (!item.roles || (role && item.roles.includes(role))) &&
       (!item.analysis || analysisOk) &&
@@ -289,6 +299,7 @@ export class DashboardLayout {
       (!item.billing || billingOk) &&
       (!item.messages || messagesOk) &&
       (!item.safety || safetyOk) &&
+      (!item.smartScheduler || smartOk) &&
       (!item.monitoring || monitoringOk) &&
       (!item.training || trainingOk);
 
