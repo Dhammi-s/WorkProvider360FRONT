@@ -1,0 +1,649 @@
+<!-- =============================================================================
+     WorkProvider360 - Multi-tenant SaaS platform
+     Developed by : Jasmeet Singh  (Full Stack Software Engineer)
+     ============================================================================= -->
+<section>
+  <div class="flex flex-wrap items-start justify-between gap-3">
+    <div>
+      <h1 class="flex items-center gap-2 text-2xl font-extrabold tracking-tight text-slate-900">
+        <svg class="h-6 w-6 text-brand-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.4 6.6L21 12l-6.6 2.4L12 21l-2.4-6.6L3 12l6.6-2.4L12 3z" /></svg>
+        Smart Scheduler
+      </h1>
+      <p class="mt-1 text-sm text-slate-500">Fill open shifts for one office in one go. Hard rules are never broken; your goal decides who is preferred. Nothing changes until you apply the proposals.</p>
+    </div>
+    <a routerLink="/dashboard/help" class="wp-link text-sm">How it works</a>
+  </div>
+
+  @if (blocked()) {
+    <div class="wp-card mt-6 text-center">
+      <p class="text-sm text-slate-600">{{ blocked() }}</p>
+      @if (showSettingsLink()) {
+        <a routerLink="/dashboard/settings" [queryParams]="{ tab: 'smart-scheduler' }" class="wp-link mt-3 inline-block text-sm">Open Settings → Smart Scheduler</a>
+      }
+    </div>
+  } @else if (!ready()) {
+    <div class="wp-card mt-6 py-12 text-center text-sm text-slate-400">Loading…</div>
+  } @else {
+    <!-- =============================== SETUP =============================== -->
+    <div class="wp-card mt-6">
+      <h2 class="text-base font-bold text-slate-900">Set up a run</h2>
+      <div class="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div>
+          <label class="wp-label" for="sm-office">Office</label>
+          @if (isSuperAdmin()) {
+            <select id="sm-office" class="wp-input" [ngModel]="officeId() ?? ''" (ngModelChange)="setOffice($event)">
+              <option value="" disabled>Pick an office</option>
+              @for (o of offices(); track o.officeId) { <option [value]="o.officeId">{{ o.officeName }}</option> }
+            </select>
+          } @else {
+            <p id="sm-office" class="wp-input !bg-slate-50 text-slate-600">Your office</p>
+          }
+        </div>
+        <div>
+          <label class="wp-label" for="sm-from">From</label>
+          <input id="sm-from" type="date" class="wp-input" [min]="today" [ngModel]="from()" (ngModelChange)="setFrom($event)" />
+        </div>
+        <div>
+          <label class="wp-label" for="sm-to">To</label>
+          <input id="sm-to" type="date" class="wp-input" [min]="from()" [max]="maxTo()" [ngModel]="to()" (ngModelChange)="to.set($event || from())" />
+          <p class="mt-1 text-xs text-slate-400">Up to {{ maxDays() }} days.</p>
+        </div>
+        <div>
+          <label class="wp-label" for="sm-goal">Goal</label>
+          <select id="sm-goal" class="wp-input" [ngModel]="goal()" (ngModelChange)="goal.set($event)">
+            @for (g of goals; track g.value) { <option [value]="g.value">{{ g.label }}</option> }
+          </select>
+          @for (g of goals; track g.value) {
+            @if (g.value === goal()) { <p class="mt-1 text-xs text-slate-400">{{ g.hint }}</p> }
+          }
+        </div>
+      </div>
+
+      @if (goal() === 'Custom') {
+        <div class="mt-4 rounded-xl border border-slate-200 p-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <p class="text-sm font-semibold text-slate-800">Weights <span class="ml-1 text-xs font-normal text-slate-400">(0–100; only their proportions matter)</span></p>
+            <button type="button" (click)="recommendedWeights()" class="text-xs font-semibold text-brand-700 hover:text-brand-800">Reset to recommended</button>
+          </div>
+          <div class="mt-3 grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2 lg:grid-cols-3">
+            @for (k of weightKeys; track k.key) {
+              <div>
+                <div class="flex items-baseline justify-between text-xs">
+                  <label class="font-semibold text-slate-700" [for]="'sm-w-' + k.key">{{ k.label }}</label>
+                  <span class="font-bold text-slate-700">{{ weights()[k.key] }}</span>
+                </div>
+                <input [id]="'sm-w-' + k.key" type="range" min="0" max="100" step="1" class="mt-1 w-full accent-brand-600"
+                  [ngModel]="weights()[k.key]" (ngModelChange)="setWeight(k.key, $event)" />
+                <p class="text-[11px] text-slate-400">{{ k.hint }}</p>
+              </div>
+            }
+          </div>
+        </div>
+      }
+
+      <div class="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <!-- Clients -->
+        <div>
+          <label class="wp-label" for="sm-client">Only these clients <span class="font-normal text-slate-400">(optional)</span></label>
+          <div class="relative">
+            <input id="sm-client" type="search" class="wp-input" placeholder="Search clients…" autocomplete="off"
+              [ngModel]="clientQuery()" (ngModelChange)="searchClients($event)" />
+            @if (clientPickerOpen() && clientOptions().length) {
+              <ul class="absolute z-20 mt-1 max-h-56 w-full overflow-auto rounded-xl border border-slate-200 bg-white py-1 shadow-lg">
+                @for (c of clientOptions(); track c.id) {
+                  <li><button type="button" (click)="addClient(c)" class="block w-full px-3 py-2 text-left text-sm hover:bg-slate-50">{{ c.name }}</button></li>
+                }
+              </ul>
+            }
+          </div>
+          @if (clientFilter().length) {
+            <div class="mt-2 flex flex-wrap gap-1.5">
+              @for (c of clientFilter(); track c.id) {
+                <span class="inline-flex items-center gap-1 rounded-full bg-slate-100 py-0.5 pl-2.5 pr-1 text-xs font-semibold text-slate-700">
+                  {{ c.name }}
+                  <button type="button" (click)="removeClient(c.id)" class="rounded-full px-1 text-slate-400 hover:bg-slate-200 hover:text-slate-700" [attr.aria-label]="'Remove ' + c.name">×</button>
+                </span>
+              }
+            </div>
+          }
+        </div>
+        <!-- Services -->
+        <div>
+          <p class="wp-label">Only these services <span class="font-normal text-slate-400">(optional)</span></p>
+          <div class="flex flex-wrap gap-1.5">
+            @for (s of serviceTypes(); track s.serviceTypeId) {
+              <button type="button" (click)="toggleService(s.serviceTypeId)"
+                class="rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ring-inset transition"
+                [class]="serviceFilter().has(s.serviceTypeId) ? 'bg-brand-600 text-white ring-brand-600' : 'bg-white text-slate-600 ring-slate-200 hover:bg-slate-50'">{{ s.name }}</button>
+            } @empty {
+              <span class="text-xs text-slate-400">No service types.</span>
+            }
+          </div>
+        </div>
+      </div>
+
+      <label class="mt-4 flex cursor-pointer items-start gap-3 text-sm text-slate-700">
+        <input type="checkbox" class="mt-0.5 h-4 w-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500" [ngModel]="replan()" (ngModelChange)="replan.set($event)" />
+        <span>
+          <span class="font-semibold">Re-plan assigned shifts</span>
+          <span class="block text-xs text-slate-500">Off = only open shifts are filled. On = assigned shifts in the range may be proposed for a better caregiver too.</span>
+        </span>
+      </label>
+
+      <!-- Ask AI -->
+      @if (aiAvailable()) {
+        <div class="mt-5 rounded-xl border border-violet-200 bg-violet-50/40 p-4">
+          <label class="flex items-center gap-1.5 text-sm font-bold text-violet-800" for="sm-ai">
+            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.4 6.6L21 12l-6.6 2.4L12 21l-2.4-6.6L3 12l6.6-2.4L12 3z" /></svg>
+            Ask AI
+          </label>
+          <textarea id="sm-ai" rows="2" maxlength="500" class="wp-input mt-2" [ngModel]="prompt()" (ngModelChange)="prompt.set($event)"
+            placeholder="e.g. Mrs. Lopez needs a Spanish-speaking caregiver on Tuesdays, and avoid overtime"></textarea>
+          <div class="mt-1 flex flex-wrap items-center justify-between gap-2">
+            <p class="text-xs text-violet-700">Don't include health details. Names are replaced with codes before anything is sent to the AI.</p>
+            <div class="flex items-center gap-2">
+              <span class="text-[11px] text-slate-400">{{ prompt().length }}/500</span>
+              @if (hasAiChips() || notUnderstood().length) {
+                <button type="button" (click)="clearAi()" class="wp-btn-ghost !py-1.5 text-xs">Clear</button>
+              }
+              <button type="button" (click)="understand()" [disabled]="parsing() || !prompt().trim()" class="wp-btn-primary !py-1.5 text-xs">
+                @if (parsing()) { Understanding… } @else { Understand }
+              </button>
+            </div>
+          </div>
+          @if (aiError()) {
+            <p class="mt-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">{{ aiError() }}</p>
+          }
+          @if (hasAiChips()) {
+            <p class="mt-3 text-xs font-semibold text-slate-500">Understood — remove anything that is wrong:</p>
+            <div class="mt-1.5 flex flex-wrap gap-1.5">
+              @if (aiGoal(); as g) {
+                <span class="inline-flex items-center gap-1 rounded-full bg-violet-100 py-0.5 pl-2.5 pr-1 text-xs font-semibold text-violet-800">
+                  Goal: {{ goalLabel(g) }}
+                  <button type="button" (click)="aiGoal.set(null)" class="rounded-full px-1 hover:bg-violet-200" aria-label="Remove goal">×</button>
+                </span>
+              }
+              @if (aiWeights(); as w) {
+                <span class="inline-flex items-center gap-1 rounded-full bg-violet-100 py-0.5 pl-2.5 pr-1 text-xs font-semibold text-violet-800">
+                  Weights: {{ weightsText(w) }}
+                  <button type="button" (click)="aiWeights.set(null)" class="rounded-full px-1 hover:bg-violet-200" aria-label="Remove weights">×</button>
+                </span>
+              }
+              @for (c of aiClients(); track c.id) {
+                <span class="inline-flex items-center gap-1 rounded-full bg-violet-100 py-0.5 pl-2.5 pr-1 text-xs font-semibold text-violet-800">
+                  Only client: {{ c.name }}
+                  <button type="button" (click)="removeAiClient(c.id)" class="rounded-full px-1 hover:bg-violet-200" [attr.aria-label]="'Remove ' + c.name">×</button>
+                </span>
+              }
+              @for (s of aiServices(); track s.id) {
+                <span class="inline-flex items-center gap-1 rounded-full bg-violet-100 py-0.5 pl-2.5 pr-1 text-xs font-semibold text-violet-800">
+                  Only service: {{ s.name }}
+                  <button type="button" (click)="removeAiService(s.id)" class="rounded-full px-1 hover:bg-violet-200" [attr.aria-label]="'Remove ' + s.name">×</button>
+                </span>
+              }
+              @for (r of aiRules(); track $index) {
+                <span class="inline-flex items-center gap-1 rounded-full bg-violet-100 py-0.5 pl-2.5 pr-1 text-xs font-semibold text-violet-800">
+                  Client: {{ r.clientName }} · {{ ruleDays(r) }}
+                  @if (r.requireAttributes.length) { · Requires: {{ names(r.requireAttributes) }} }
+                  @if (r.requireCaregiver) { · Must be: {{ r.requireCaregiver.name }} }
+                  @if (r.avoidCaregivers.length) { · Avoid: {{ names(r.avoidCaregivers) }} }
+                  <button type="button" (click)="removeAiRule($index)" class="rounded-full px-1 hover:bg-violet-200" aria-label="Remove rule">×</button>
+                </span>
+              }
+            </div>
+            @if (aiGoal() || aiWeights()) {
+              <p class="mt-1.5 text-[11px] text-slate-500">The AI goal / weights are used instead of the Goal above while the chip is kept.</p>
+            }
+          }
+          @if (notUnderstood().length) {
+            <div class="mt-3">
+              <p class="text-xs font-semibold text-slate-500">Not understood (set these by hand):</p>
+              <ul class="mt-1 list-disc space-y-0.5 pl-5 text-xs text-slate-600">
+                @for (n of notUnderstood(); track $index) { <li>{{ n }}</li> }
+              </ul>
+            </div>
+          }
+        </div>
+      }
+
+      @if (setupError()) {
+        <p class="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{{ setupError() }}</p>
+      }
+      <div class="mt-5 flex justify-end">
+        <button type="button" (click)="startRun()" [disabled]="starting() || polling() || (isSuperAdmin() && !officeId())" class="wp-btn-primary">
+          @if (starting()) {
+            <svg class="h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"/></svg>
+          }
+          Run
+        </button>
+      </div>
+    </div>
+
+    <!-- =============================== RUN STATUS =============================== -->
+    @if (run(); as r) {
+      <div class="wp-card mt-4">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <p class="text-xs font-semibold uppercase tracking-wide text-slate-400">Run #{{ r.runId }}{{ r.officeName ? ' · ' + r.officeName : '' }}</p>
+            <p class="mt-0.5 text-sm font-semibold text-slate-800">
+              {{ wallDate(r.from) }} – {{ wallDate(r.to) }} · {{ goalLabel(r.goal) }}{{ r.options.replanAssigned ? ' · re-planning assigned shifts' : '' }}{{ r.aiPrompted ? ' · Ask AI' : '' }}
+            </p>
+            <p class="text-xs text-slate-400">Started by {{ r.requestedByName || '—' }} · {{ utc(r.createdOn) | date: 'MMM d, h:mm a' }}</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="rounded-full px-2.5 py-1 text-xs font-semibold" [class]="runStatusClass(r.status)">{{ r.status }}</span>
+            @if (elapsed()) { <span class="text-xs text-slate-500">{{ elapsed() }}</span> }
+            @if (!finished()) {
+              <button type="button" (click)="cancelRun()" [disabled]="cancelling()" class="wp-btn-ghost !py-1.5 text-xs">Cancel</button>
+            }
+            <button type="button" (click)="closeRun()" class="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100" aria-label="Close run">
+              <svg class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor"><path d="M6.3 6.3a1 1 0 011.4 0L10 8.6l2.3-2.3a1 1 0 111.4 1.4L11.4 10l2.3 2.3a1 1 0 01-1.4 1.4L10 11.4l-2.3 2.3a1 1 0 01-1.4-1.4L8.6 10 6.3 7.7a1 1 0 010-1.4z"/></svg>
+            </button>
+          </div>
+        </div>
+
+        @if (!finished()) {
+          <div class="mt-4 flex items-center gap-3 rounded-xl bg-slate-50 px-4 py-3 text-sm text-slate-600">
+            @if (polling()) {
+              <svg class="h-5 w-5 animate-spin text-brand-600" viewBox="0 0 24 24" fill="none"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"/></svg>
+              <span>{{ r.status === 'Queued' ? 'Waiting to start…' : 'Working out the best plan…' }}</span>
+            } @else if (pollTimedOut()) {
+              <span>This run is taking longer than usual. You'll get a notification when it is ready, or</span>
+              <button type="button" (click)="resumePolling()" class="font-semibold text-brand-700 underline">check again</button>
+            } @else {
+              <span>Not finished yet.</span>
+              <button type="button" (click)="resumePolling()" class="font-semibold text-brand-700 underline">Check again</button>
+            }
+          </div>
+        } @else if (r.status === 'Failed') {
+          <p class="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">The run failed{{ r.error ? ': ' + r.error : '.' }}</p>
+        } @else if (r.status === 'Cancelled') {
+          <p class="mt-4 rounded-xl bg-slate-50 px-4 py-3 text-sm text-slate-600">This run was cancelled.</p>
+        } @else {
+          <!-- Summary -->
+          <div class="mt-4 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
+            <div class="rounded-xl border border-slate-200 px-4 py-3">
+              <p class="text-xs font-semibold text-slate-400">Filled</p>
+              <p class="mt-1 text-xl font-extrabold text-slate-900">{{ r.proposedCount }} / {{ r.shiftCount }} <span class="text-sm font-bold text-slate-500">({{ filledPct() }}%)</span></p>
+              @if (r.appliedCount) { <p class="text-[11px] text-emerald-700">{{ r.appliedCount }} applied</p> }
+            </div>
+            <div class="rounded-xl border border-slate-200 px-4 py-3">
+              <p class="text-xs font-semibold text-slate-400">Overtime added</p>
+              <p class="mt-1 text-xl font-extrabold" [class]="(r.overtimeMinutes ?? 0) > 0 ? 'text-amber-600' : 'text-slate-900'">+{{ hours(r.overtimeMinutes) | number: '1.0-1' }} h</p>
+            </div>
+            <div class="rounded-xl border border-slate-200 px-4 py-3">
+              <p class="text-xs font-semibold text-slate-400">Travel</p>
+              <p class="mt-1 text-xl font-extrabold text-slate-900">{{ (r.travelKm ?? 0) | number: '1.0-1' }} km</p>
+            </div>
+            <div class="rounded-xl border border-slate-200 px-4 py-3">
+              <p class="text-xs font-semibold text-slate-400">Continuity</p>
+              <p class="mt-1 text-xl font-extrabold text-slate-900">{{ (r.continuityPct ?? 0) | number: '1.0-1' }}%</p>
+            </div>
+            @if (r.estimatedMargin != null) {
+              <div class="rounded-xl border border-slate-200 px-4 py-3">
+                <p class="text-xs font-semibold text-slate-400">Estimated margin</p>
+                <p class="mt-1 text-xl font-extrabold text-slate-900">{{ r.estimatedMargin | currency: 'USD' : 'symbol' : '1.0-0' }}</p>
+              </div>
+            }
+          </div>
+          @if (r.summary) {
+            <div class="mt-3 flex gap-3 rounded-xl border border-violet-200 bg-violet-50/50 px-4 py-3">
+              <svg class="mt-0.5 h-4 w-4 shrink-0 text-violet-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.4 6.6L21 12l-6.6 2.4L12 21l-2.4-6.6L3 12l6.6-2.4L12 3z" /></svg>
+              <div>
+                <p class="text-xs font-bold text-violet-800">AI summary</p>
+                <p class="mt-0.5 whitespace-pre-line text-sm text-slate-700">{{ r.summary }}</p>
+              </div>
+            </div>
+          }
+        }
+      </div>
+    }
+
+    <!-- =============================== TABS =============================== -->
+    <div class="mt-6 flex flex-wrap gap-1 rounded-xl bg-slate-100 p-1 text-sm font-semibold">
+      <button type="button" (click)="showTab('proposals')" class="rounded-lg px-3 py-1.5 transition"
+        [class]="tab() === 'proposals' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-700'">Proposals</button>
+      <button type="button" (click)="showTab('unfilled')" class="rounded-lg px-3 py-1.5 transition"
+        [class]="tab() === 'unfilled' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-700'">
+        Could not fill @if (run()?.status === 'Completed') { ({{ unfilledTotal() }}) }
+      </button>
+      <button type="button" (click)="showTab('by-caregiver')" class="rounded-lg px-3 py-1.5 transition"
+        [class]="tab() === 'by-caregiver' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-700'">By caregiver</button>
+      <button type="button" (click)="showTab('caregivers')" class="rounded-lg px-3 py-1.5 transition"
+        [class]="tab() === 'caregivers' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-700'">Caregivers</button>
+      <button type="button" (click)="showTab('history')" class="rounded-lg px-3 py-1.5 transition"
+        [class]="tab() === 'history' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-700'">History</button>
+    </div>
+
+    @if ((tab() === 'proposals' || tab() === 'unfilled' || tab() === 'by-caregiver') && run()?.status !== 'Completed') {
+      <div class="wp-card mt-4 py-12 text-center text-sm text-slate-500">
+        @if (run()) { Results appear here when the run has finished. } @else { Run the Smart Scheduler, or open a past run from History. }
+      </div>
+    }
+
+    <!-- ---------------------------- Proposals ---------------------------- -->
+    @if (tab() === 'proposals' && run()?.status === 'Completed') {
+      <div class="wp-card mt-4 overflow-hidden !p-0">
+        <div class="flex flex-wrap items-end justify-between gap-3 border-b border-slate-100 px-6 py-4">
+          <div>
+            <label class="wp-label" for="sm-pstatus">Status</label>
+            <select id="sm-pstatus" class="wp-input !w-auto !py-2" [ngModel]="proposalStatus()" (ngModelChange)="setProposalStatus($event)">
+              <option value="">All</option>
+              @for (s of proposalStatuses; track s) { <option [value]="s">{{ s === 'Unfilled' ? 'Could not fill' : s }}</option> }
+            </select>
+          </div>
+          @if (canApply()) {
+            <button type="button" (click)="askApply()" [disabled]="!selected().size || applying()" class="wp-btn-primary">
+              @if (applying()) { Applying… } @else { Apply selected ({{ selected().size }}) }
+            </button>
+          } @else {
+            <p class="text-xs text-slate-400">Applying needs Write access to the Smart Scheduler and to scheduling.</p>
+          }
+        </div>
+
+        @if (proposalsLoading()) {
+          <div class="py-16 text-center text-sm text-slate-400">Loading…</div>
+        } @else if (proposalsError()) {
+          <div class="py-16 text-center text-sm text-red-600">{{ proposalsError() }}</div>
+        } @else if (proposals().length === 0) {
+          <div class="py-16 text-center text-sm text-slate-500">No proposals with this status.</div>
+        } @else {
+          <div class="max-h-[70vh] overflow-auto">
+            <table class="min-w-full divide-y divide-slate-100 text-sm">
+              <thead class="sticky top-0 z-10 bg-slate-50 text-left text-xs font-semibold uppercase tracking-wide text-slate-400">
+                <tr>
+                  <th class="w-10 px-4 py-3">
+                    @if (selectable().length) {
+                      <input type="checkbox" class="h-4 w-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500" [checked]="allSelected()" (change)="toggleAll()" aria-label="Select all" />
+                    }
+                  </th>
+                  <th class="px-4 py-3">Shift</th>
+                  <th class="px-4 py-3">Client · service</th>
+                  <th class="px-4 py-3">Proposed caregiver</th>
+                  <th class="px-4 py-3">Score</th>
+                  <th class="px-4 py-3">Why</th>
+                  <th class="px-4 py-3"></th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                @for (p of proposals(); track p.proposalId) {
+                  <tr class="align-top hover:bg-slate-50/60" [class.opacity-60]="rowBusy() === p.proposalId">
+                    <td class="px-4 py-3">
+                      @if (isSelectable(p)) {
+                        <input type="checkbox" class="h-4 w-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500"
+                          [checked]="selected().has(p.proposalId)" (change)="toggleRow(p.proposalId)" [attr.aria-label]="'Select ' + (p.clientName || p.title)" />
+                      }
+                    </td>
+                    <td class="whitespace-nowrap px-4 py-3">
+                      <p class="font-semibold text-slate-800">{{ wallDate(p.start) }}</p>
+                      <p class="text-xs text-slate-500">{{ wallTime(p.start) }} – {{ wallTime(p.end) }}</p>
+                    </td>
+                    <td class="px-4 py-3">
+                      <p class="font-semibold text-slate-800">{{ p.clientName || p.title || '—' }}</p>
+                      <p class="text-xs text-slate-500">{{ p.serviceTypeName || '' }}</p>
+                    </td>
+                    <td class="px-4 py-3">
+                      @if (p.proposedName) {
+                        <p class="font-semibold text-slate-800">{{ p.proposedName }}</p>
+                      } @else {
+                        <p class="text-xs text-rose-700">{{ p.unfilledReason || 'Could not fill' }}</p>
+                      }
+                      @if (showCurrent() && p.currentUserId) {
+                        <p class="text-xs text-slate-500">Now: {{ p.currentName || '—' }}</p>
+                      }
+                      <span class="mt-1 inline-block rounded-full px-2 py-0.5 text-[11px] font-semibold" [class]="proposalStatusClass(p.status)">{{ p.status === 'Unfilled' ? 'Could not fill' : p.status }}</span>
+                      @if (p.statusMessage) { <p class="mt-0.5 text-[11px] text-slate-500">{{ p.statusMessage }}</p> }
+                    </td>
+                    <td class="px-4 py-3">
+                      @if (p.score != null) {
+                        <span class="inline-flex h-9 w-9 items-center justify-center rounded-full text-xs font-extrabold" [class]="scoreClass(p.score)">{{ p.score | number: '1.0-0' }}</span>
+                      }
+                    </td>
+                    <td class="px-4 py-3">
+                      <div class="flex max-w-xs flex-wrap gap-1">
+                        @for (reason of topReasons(p.factors); track $index) {
+                          <span class="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">{{ reason }}</span>
+                        }
+                      </div>
+                      @for (w of p.warnings; track $index) {
+                        <p class="mt-1 flex gap-1 text-[11px] text-amber-700">
+                          <svg class="mt-0.5 h-3 w-3 shrink-0" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M8.26 3.1c.77-1.33 2.7-1.33 3.47 0l6.28 10.9c.77 1.33-.2 3-1.73 3H3.72c-1.54 0-2.5-1.67-1.74-3L8.26 3.1zM10 7a1 1 0 00-1 1v3a1 1 0 002 0V8a1 1 0 00-1-1zm0 8a1 1 0 100-2 1 1 0 000 2z" clip-rule="evenodd" /></svg>
+                          <span>{{ w }}</span>
+                        </p>
+                      }
+                    </td>
+                    <td class="whitespace-nowrap px-4 py-3 text-right">
+                      @if (p.status === 'Proposed' && canManage()) {
+                        @if (p.alternatives.length) {
+                          <button type="button" (click)="toggleAlternatives(p.proposalId, $event)" [disabled]="rowBusy() === p.proposalId"
+                            class="text-xs font-semibold text-brand-700 hover:text-brand-800">Alternatives ({{ p.alternatives.length }}) {{ altOpen() === p.proposalId ? '▴' : '▾' }}</button>
+                        }
+                        <button type="button" (click)="reject(p)" [disabled]="rowBusy() === p.proposalId" class="ml-3 text-xs font-semibold text-red-600 hover:text-red-700">Reject</button>
+                      }
+                    </td>
+                  </tr>
+                  @if (altOpen() === p.proposalId) {
+                    <tr class="bg-slate-50/70">
+                      <td></td>
+                      <td colspan="6" class="px-4 py-3">
+                        <p class="text-xs font-semibold text-slate-500">Choose another caregiver</p>
+                        <ul class="mt-2 grid grid-cols-1 gap-2 md:grid-cols-3">
+                          @for (a of p.alternatives; track a.userId) {
+                            <li class="flex items-center gap-3 rounded-xl border border-slate-200 bg-white p-2.5">
+                              <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[11px] font-extrabold" [class]="scoreClass(a.score)">{{ a.score | number: '1.0-0' }}</span>
+                              <div class="min-w-0 flex-1">
+                                <p class="truncate text-sm font-semibold text-slate-800">{{ a.fullName }}</p>
+                                @if (a.reason) { <p class="truncate text-[11px] text-slate-500">{{ a.reason }}</p> }
+                              </div>
+                              <button type="button" (click)="choose(p, a)" [disabled]="rowBusy() === p.proposalId" class="wp-btn-ghost !px-2.5 !py-1 text-xs">Choose</button>
+                            </li>
+                          }
+                        </ul>
+                      </td>
+                    </tr>
+                  }
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+        <app-paginator [total]="proposalTotal()" [page]="proposalPage()" [pageSize]="proposalPageSize()" [pageSizeOptions]="[50, 100, 200]"
+          (pageChange)="onProposalPage($event)" (pageSizeChange)="onProposalPageSize($event)" />
+      </div>
+    }
+
+    <!-- ---------------------------- Could not fill ---------------------------- -->
+    @if (tab() === 'unfilled' && run()?.status === 'Completed') {
+      <div class="wp-card mt-4 overflow-hidden !p-0">
+        @if (unfilledLoading()) {
+          <div class="py-16 text-center text-sm text-slate-400">Loading…</div>
+        } @else if (unfilled().length === 0) {
+          <div class="py-16 text-center text-sm text-slate-500">Every shift got a proposal.</div>
+        } @else {
+          <div class="max-h-[70vh] overflow-auto">
+            <table class="min-w-full divide-y divide-slate-100 text-sm">
+              <thead class="sticky top-0 z-10 bg-slate-50 text-left text-xs font-semibold uppercase tracking-wide text-slate-400">
+                <tr>
+                  <th class="px-4 py-3">Shift</th>
+                  <th class="px-4 py-3">Client · service</th>
+                  <th class="px-4 py-3">Why it could not be filled</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                @for (p of unfilled(); track p.proposalId) {
+                  <tr class="align-top">
+                    <td class="whitespace-nowrap px-4 py-3">
+                      <p class="font-semibold text-slate-800">{{ wallDate(p.start) }}</p>
+                      <p class="text-xs text-slate-500">{{ wallTime(p.start) }} – {{ wallTime(p.end) }}</p>
+                    </td>
+                    <td class="px-4 py-3">
+                      <p class="font-semibold text-slate-800">{{ p.clientName || p.title || '—' }}</p>
+                      <p class="text-xs text-slate-500">{{ p.serviceTypeName || '' }}</p>
+                    </td>
+                    <td class="px-4 py-3 text-slate-700">{{ p.unfilledReason || '—' }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+        <app-paginator [total]="unfilledTotal()" [page]="unfilledPage()" [pageSize]="100" [pageSizeOptions]="[100]" (pageChange)="onUnfilledPage($event)" />
+      </div>
+    }
+
+    <!-- ---------------------------- By caregiver ---------------------------- -->
+    @if (tab() === 'by-caregiver' && run()?.status === 'Completed') {
+      <div class="wp-card mt-4 overflow-hidden !p-0">
+        @if (planLoading()) {
+          <div class="py-16 text-center text-sm text-slate-400">Loading…</div>
+        } @else if (planError()) {
+          <div class="py-16 text-center text-sm text-red-600">{{ planError() }} <button type="button" (click)="loadPlan()" class="ml-2 font-semibold underline">Try again</button></div>
+        } @else if (plan().length === 0) {
+          <div class="py-16 text-center text-sm text-slate-500">No caregiver got a proposal in this run.</div>
+        } @else {
+          <div class="max-h-[70vh] overflow-auto">
+            <table class="min-w-full border-collapse text-xs">
+              <thead class="sticky top-0 z-10 bg-slate-50 text-left font-semibold text-slate-500">
+                <tr>
+                  <th class="sticky left-0 z-10 min-w-[200px] bg-slate-50 px-4 py-3 uppercase tracking-wide text-slate-400">Caregiver</th>
+                  @for (d of runDays(); track d) { <th class="min-w-[130px] border-l border-slate-100 px-2 py-3">{{ wallDate(d) }}</th> }
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                @for (c of plan(); track c.userId) {
+                  <tr class="align-top">
+                    <td class="sticky left-0 z-[1] bg-white px-4 py-3">
+                      <p class="text-sm font-semibold text-slate-800">{{ c.fullName }}</p>
+                      <p class="text-slate-500">{{ c.weekHoursBefore | number: '1.0-1' }} h → <span class="font-semibold text-slate-700">{{ c.weekHoursAfter | number: '1.0-1' }} h</span></p>
+                      @if (c.overtimeMinutes > 0) {
+                        <span class="mt-1 inline-block rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-700">Overtime +{{ hours(c.overtimeMinutes) | number: '1.0-1' }} h</span>
+                      }
+                    </td>
+                    @for (d of runDays(); track d) {
+                      <td class="border-l border-slate-100 px-1.5 py-2">
+                        @for (s of shiftsOn(c, d); track s.proposalId) {
+                          <div class="mb-1 rounded-md border-l-4 px-1.5 py-1" [class]="proposalStatusClass(s.proposalStatus)" [title]="s.proposalStatus">
+                            <p class="font-semibold">{{ wallTime(s.start) }}–{{ wallTime(s.end) }}</p>
+                            <p class="truncate">{{ s.clientName || '' }}</p>
+                          </div>
+                        }
+                      </td>
+                    }
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          <p class="border-t border-slate-100 px-6 py-3 text-[11px] text-slate-400">Hours are for the week(s) of the run: existing visits before → with the proposals.</p>
+        }
+      </div>
+    }
+
+    <!-- ---------------------------- Caregivers ---------------------------- -->
+    @if (tab() === 'caregivers') {
+      <app-smart-caregivers [officeId]="officeId()" [canManage]="canManage()" [settings]="settings()" [needsOffice]="isSuperAdmin()" />
+    }
+
+    <!-- ---------------------------- History ---------------------------- -->
+    @if (tab() === 'history') {
+      <div class="wp-card mt-4 overflow-hidden !p-0">
+        <div class="flex flex-wrap items-end gap-3 border-b border-slate-100 px-6 py-4">
+          <div>
+            <label class="wp-label" for="sm-hstatus">Status</label>
+            <select id="sm-hstatus" class="wp-input !w-auto !py-2" [ngModel]="historyStatus()" (ngModelChange)="setHistoryStatus($event)">
+              <option value="">All</option>
+              @for (s of runStatuses; track s) { <option [value]="s">{{ s }}</option> }
+            </select>
+          </div>
+          <button type="button" (click)="loadHistory()" class="wp-btn-ghost !py-2 text-xs">Refresh</button>
+        </div>
+        @if (historyLoading()) {
+          <div class="py-16 text-center text-sm text-slate-400">Loading…</div>
+        } @else if (historyError()) {
+          <div class="py-16 text-center text-sm text-red-600">{{ historyError() }}</div>
+        } @else if (history().length === 0) {
+          <div class="py-16 text-center text-sm text-slate-500">No runs yet.</div>
+        } @else {
+          <div class="overflow-auto">
+            <table class="min-w-full divide-y divide-slate-100 text-sm">
+              <thead class="bg-slate-50 text-left text-xs font-semibold uppercase tracking-wide text-slate-400">
+                <tr>
+                  <th class="px-4 py-3">Run</th>
+                  <th class="px-4 py-3">Dates</th>
+                  <th class="px-4 py-3">Goal</th>
+                  <th class="px-4 py-3">Status</th>
+                  <th class="px-4 py-3">Filled</th>
+                  <th class="px-4 py-3">Applied</th>
+                  <th class="px-4 py-3"></th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                @for (h of history(); track h.runId) {
+                  <tr class="hover:bg-slate-50/60" [class.bg-brand-50]="run()?.runId === h.runId">
+                    <td class="px-4 py-3">
+                      <p class="font-semibold text-slate-800">#{{ h.runId }}{{ h.officeName ? ' · ' + h.officeName : '' }}</p>
+                      <p class="text-xs text-slate-500">{{ utc(h.createdOn) | date: 'MMM d, h:mm a' }} · {{ h.requestedByName || '—' }}</p>
+                    </td>
+                    <td class="whitespace-nowrap px-4 py-3 text-slate-700">{{ wallDate(h.from) }} – {{ wallDate(h.to) }}</td>
+                    <td class="px-4 py-3 text-slate-700">{{ goalLabel(h.goal) }}{{ h.aiPrompted ? ' · AI' : '' }}</td>
+                    <td class="px-4 py-3"><span class="rounded-full px-2 py-0.5 text-xs font-semibold" [class]="runStatusClass(h.status)">{{ h.status }}</span></td>
+                    <td class="whitespace-nowrap px-4 py-3 text-slate-700">{{ h.proposedCount }} / {{ h.shiftCount }}</td>
+                    <td class="px-4 py-3 text-slate-700">{{ h.appliedCount }}</td>
+                    <td class="px-4 py-3 text-right"><button type="button" (click)="openFromHistory(h)" class="text-xs font-semibold text-brand-700 hover:text-brand-800">Open</button></td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+        <app-paginator [total]="historyTotal()" [page]="historyPage()" [pageSize]="historyPageSize()" [pageSizeOptions]="[10, 20, 50]"
+          (pageChange)="onHistoryPage($event)" (pageSizeChange)="onHistoryPageSize($event)" />
+      </div>
+    }
+  }
+
+  @if (confirmApply()) {
+    <app-confirm-dialog
+      title="Apply the selected proposals?"
+      [message]="'Each of the ' + selected().size + ' shifts is checked again and assigned on its own. Rows that changed since the run (for example assigned by someone else, or new time off) are marked Stale and left as they are.'"
+      [confirmLabel]="'Apply ' + selected().size"
+      (confirmed)="apply()"
+      (cancelled)="confirmApply.set(false)" />
+  }
+
+  @if (applyResult(); as res) {
+    <div class="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true">
+      <div class="fixed inset-0 bg-slate-900/50" (click)="applyResult.set(null)"></div>
+      <div class="relative z-10 flex max-h-[85vh] w-full max-w-lg flex-col rounded-2xl bg-white shadow-2xl">
+        <div class="border-b border-slate-100 px-6 py-4">
+          <h3 class="text-lg font-bold text-slate-900">Apply result</h3>
+          <p class="mt-1 text-sm text-slate-600">
+            <span class="font-semibold text-emerald-700">{{ res.applied }} applied</span> ·
+            <span class="font-semibold text-amber-700">{{ res.stale }} stale</span> ·
+            <span class="font-semibold text-red-700">{{ res.failed }} failed</span>
+          </p>
+        </div>
+        <ul class="flex-1 divide-y divide-slate-100 overflow-y-auto px-6">
+          @for (i of res.items; track i.proposalId) {
+            <li class="py-2.5 text-sm">
+              <div class="flex items-center justify-between gap-3">
+                <span class="min-w-0 truncate text-slate-700">
+                  @if (resultRow(i.proposalId); as p) {
+                    {{ wallDate(p.start) }} {{ wallTime(p.start) }} · {{ p.clientName || p.title }} → {{ p.proposedName }}
+                  } @else {
+                    Visit #{{ i.scheduleId }}
+                  }
+                </span>
+                <span class="shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold" [class]="proposalStatusClass(i.outcome)">{{ i.outcome }}</span>
+              </div>
+              @if (i.message) { <p class="mt-0.5 text-xs text-slate-500">{{ i.message }}</p> }
+            </li>
+          }
+        </ul>
+        <div class="flex justify-end border-t border-slate-100 px-6 py-4">
+          <button type="button" (click)="applyResult.set(null)" class="wp-btn-primary">Done</button>
+        </div>
+      </div>
+    </div>
+  }
+</section>

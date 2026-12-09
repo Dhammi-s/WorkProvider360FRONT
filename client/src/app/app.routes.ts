@@ -253,6 +253,14 @@ export const routes: Routes = [
         title: 'Open shifts · WorkProvider360',
       },
       {
+        path: 'smart-scheduler',
+        canActivate: [roleGuard],
+        data: { roles: ['SuperAdmin', 'Admin', 'Manager'] },
+        loadComponent: () =>
+          import('./features/dashboard/smart-scheduler/smart-scheduler').then((m) => m.SmartScheduler),
+        title: 'Smart Scheduler · WorkProvider360',
+      },
+      {
         path: 'visit-exceptions',
         canActivate: [roleGuard],
         data: { roles: ['SuperAdmin', 'Admin', 'Manager'] },

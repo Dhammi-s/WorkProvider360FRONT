@@ -45,6 +45,8 @@ import { addDaysDateOnly, localDateOnly } from '../../../core/models/scheduler.m
 import { ScheduleSeriesService } from '../../../core/services/schedule-series.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { CaregiverSuggestions } from '../../../shared/ui/caregiver-suggestions/caregiver-suggestions';
+import { SmartSchedulerService } from '../../../core/services/smart-scheduler.service';
+import { SmartRescueDialog } from '../smart-scheduler/smart-rescue-dialog';
 
 type RepeatMode = 'None' | SeriesPattern;
 
@@ -130,7 +132,7 @@ const HOUR_PX = 56;
 
 @Component({
   selector: 'app-scheduler',
-  imports: [FormsModule, DatePipe, DecimalPipe, Alert, SignaturePad, CareLog, StarRating, CaregiverSuggestions],
+  imports: [FormsModule, DatePipe, DecimalPipe, Alert, SignaturePad, CareLog, StarRating, CaregiverSuggestions, SmartRescueDialog],
   templateUrl: './scheduler.html',
 })
 export class Scheduler {
@@ -143,6 +145,13 @@ export class Scheduler {
   private readonly seriesService = inject(ScheduleSeriesService);
   private readonly toast = inject(ToastService);
   readonly locationTracking = inject(LocationTrackingService);
+  private readonly smartScheduler = inject(SmartSchedulerService);
+
+  /** Smart Scheduler (ADR-0012) "Find replacement": entitled, switched on and the role can view. */
+  readonly smartAllowed = this.smartScheduler.allowed;
+  readonly smartCanApply = computed(() => !!this.smartScheduler.access()?.canApply);
+  /** Visit whose replacement list is open. */
+  readonly rescueFor = signal<number | null>(null);
 
   readonly myUserId = this.auth.user()?.userId ?? 0;
 
@@ -257,6 +266,8 @@ export class Scheduler {
 
   constructor() {
     this.loadAccess();
+    const role = this.auth.roleName();
+    if (role === 'SuperAdmin' || role === 'Admin' || role === 'Manager') this.smartScheduler.loadAccess().subscribe();
     this.serviceTypeService.active().subscribe({ next: (s) => this.serviceTypes.set(s), error: () => {} });
     this.clients.getSettings().subscribe({ next: (s) => this.clientSettings.set(s), error: () => {} });
 
@@ -848,6 +859,16 @@ export class Scheduler {
 
   isOpen(s: Schedule): boolean {
     return !!s.isOpenShift || s.assignedUserId == null;
+  }
+
+  /** "Find replacement" is offered for visits that have not started or ended. */
+  canFindReplacement(s: Schedule): boolean {
+    return this.smartAllowed() && (s.status === 'Scheduled' || s.status === 'Accepted' || s.status === 'Rejected');
+  }
+
+  /** After a Smart Scheduler assignment / offer: reload the calendar and the open visit. */
+  onRescueChanged(): void {
+    this.reloadDetail();
   }
 
   // ------------------------------------------------- Open shift / repeat / suggest

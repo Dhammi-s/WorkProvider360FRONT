@@ -305,6 +305,11 @@
           <app-safety-settings />
         }
 
+        <!-- ===================== Smart Scheduler ===================== -->
+        @if (activeTab() === 'smart-scheduler' && showSmartScheduler()) {
+          <app-smart-scheduler-settings />
+        }
+
         <!-- ===================== Meetings ===================== -->
         @if (activeTab() === 'meetings') {
           <div class="wp-card">
