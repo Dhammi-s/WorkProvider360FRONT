@@ -300,6 +300,11 @@
           <app-message-settings [canEdit]="canEditMessages()" />
         }
 
+        <!-- ===================== Safety ===================== -->
+        @if (activeTab() === 'safety' && showSafety()) {
+          <app-safety-settings />
+        }
+
         <!-- ===================== Meetings ===================== -->
         @if (activeTab() === 'meetings') {
           <div class="wp-card">

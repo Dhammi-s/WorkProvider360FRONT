@@ -21,6 +21,8 @@ import { SchedulerService } from '../../../core/services/scheduler.service';
 import { UserService } from '../../../core/services/user.service';
 import { StatCard } from '../../../shared/ui/stat-card/stat-card';
 import { SchedulingAlerts } from './scheduling-alerts/scheduling-alerts';
+import { SafetyService } from '../../../core/services/safety.service';
+import { HomeSafetyAlerts } from './safety-alerts/safety-alerts';
 
 interface Stat {
   label: string;
@@ -86,7 +88,7 @@ const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 /** Modern, data-driven landing dashboard: KPIs + charts across the workspace's modules. */
 @Component({
   selector: 'app-dashboard-home',
-  imports: [StatCard, RouterLink, SchedulingAlerts],
+  imports: [StatCard, RouterLink, SchedulingAlerts, HomeSafetyAlerts],
   templateUrl: './home.html',
 })
 export class DashboardHome {
@@ -96,6 +98,7 @@ export class DashboardHome {
   private readonly applications = inject(ApplicationService);
   private readonly accounting = inject(AccountingService);
   private readonly meetingSvc = inject(MeetingService);
+  private readonly safety = inject(SafetyService);
 
   readonly user = this.auth.user;
   readonly radius = RADIUS;
@@ -106,6 +109,8 @@ export class DashboardHome {
   readonly isAdmin = computed(() => this.role() === 'SuperAdmin' || this.role() === 'Admin');
   /** Pending confirmation + missed clock-in cards (the card also checks scheduling Write access). */
   readonly showSchedulingAlerts = computed(() => this.role() === 'SuperAdmin' || this.role() === 'Admin' || this.role() === 'Manager');
+  /** Open safety alerts card: entitled agency, monitoring on, role can view (ADR-0011). */
+  readonly safetyAllowed = this.safety.allowed;
   readonly firstName = computed(() => this.user()?.fullName?.split(' ')[0] ?? '');
 
   readonly headline = computed(() => {
@@ -142,6 +147,8 @@ export class DashboardHome {
       next: (rows) => this.meetingsRaw.set(rows),
       error: () => this.meetingsRaw.set([]),
     });
+
+    if (this.showSchedulingAlerts()) this.safety.loadAccess().subscribe();
 
     if (this.isAdmin()) {
       this.users.getUsers().subscribe({
