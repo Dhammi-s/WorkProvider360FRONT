@@ -29,6 +29,7 @@ import { UserService } from '../../../core/services/user.service';
 import { AuthorizationService } from '../../../core/services/authorization.service';
 import { BillingService } from '../../../core/services/billing.service';
 import { MessageService } from '../../../core/services/message.service';
+import { SafetyService } from '../../../core/services/safety.service';
 import { MonitoringAuthService } from '../../monitoring/auth/monitoring-auth.service';
 
 interface NavItem {
@@ -51,6 +52,10 @@ interface NavItem {
   billing?: boolean;
   /** Custom messages (ADR-0006): 'send' needs canSend, 'view' needs canView. */
   messages?: 'send' | 'view';
+  /** Safety Intelligence (ADR-0011): entitled, switched on and the role can view. */
+  safety?: boolean;
+  /** Highlight only on an exact URL match (a section's landing page whose siblings live below it). */
+  exact?: boolean;
   /** A group: shown as one sidebar row whose pages open in a hover flyout
    *  (desktop) or expand inline (mobile drawer). No path of its own. */
   children?: NavItem[];
@@ -83,6 +88,7 @@ export class DashboardLayout {
   private readonly authorizationService = inject(AuthorizationService);
   private readonly billingService = inject(BillingService);
   private readonly messageService = inject(MessageService);
+  private readonly safetyService = inject(SafetyService);
   /** Separate Development Monitoring session (never mixed with the main-app auth). */
   private readonly monitoringAuth = inject(MonitoringAuthService);
 
@@ -102,6 +108,12 @@ export class DashboardLayout {
   readonly billingAllowed = computed(() => {
     const a = this.billingService.access();
     return !!a && a.accessLevel !== 'None' && a.canView;
+  });
+
+  /** Safety tab visibility: entitled agency, monitoring switched on, and the role can view. */
+  readonly safetyAllowed = computed(() => {
+    const a = this.safetyService.access();
+    return !!a && a.entitled && a.monitoringEnabled && a.canView;
   });
 
   /** Custom messages: top-bar envelope (canSend), sidebar Messages (canView), red dot on recent failures. */
@@ -147,6 +159,7 @@ export class DashboardLayout {
     if (role === 'SuperAdmin' || role === 'Admin' || role === 'Manager') {
       this.authorizationService.loadAccess().subscribe();
       this.billingService.loadAccess().subscribe();
+      this.safetyService.loadAccess().subscribe();
     }
     // Message access (send / view / recent failures) for every staff role; force a fresh read per sign-in.
     this.messageService.loadAccess(true).subscribe();
@@ -211,6 +224,15 @@ export class DashboardLayout {
       ],
     },
     {
+      label: 'Safety', hint: 'Public alerts and reports near visits in progress', icon: 'M12 3l8 3v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6l8-3zM12 8v4m0 4h.01',
+      children: [
+        { label: 'Dashboard', hint: 'Monitored visits, open alerts and source status', path: '/dashboard/safety', icon: 'M4 5a1 1 0 011-1h4a1 1 0 011 1v5a1 1 0 01-1 1H5a1 1 0 01-1-1V5zm10 0a1 1 0 011-1h4a1 1 0 011 1v2a1 1 0 01-1 1h-4a1 1 0 01-1-1V5zM4 15a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1H5a1 1 0 01-1-1v-4zm10-3a1 1 0 011-1h4a1 1 0 011 1v7a1 1 0 01-1 1h-4a1 1 0 01-1-1v-7z', roles: ['SuperAdmin', 'Admin', 'Manager'], safety: true, exact: true },
+        { label: 'Live monitoring', hint: 'Map of monitored visits and nearby reports', path: '/dashboard/safety/live', icon: 'M17.7 16.7L13.4 21a2 2 0 01-2.8 0l-4.3-4.3a8 8 0 1111.4 0zM15 11a3 3 0 11-6 0 3 3 0 016 0z', roles: ['SuperAdmin', 'Admin', 'Manager'], safety: true },
+        { label: 'Incidents', hint: 'Weather, earthquake and dispatch reports', path: '/dashboard/safety/incidents', icon: 'M12 9v4m0 4h.01M10.3 3.9L1.8 18a2 2 0 001.7 3h17a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z', roles: ['SuperAdmin', 'Admin', 'Manager'], safety: true },
+        { label: 'Alerts', hint: 'Acknowledge or dismiss safety alerts', path: '/dashboard/safety/alerts', icon: 'M15 17h5l-1.4-1.4A2 2 0 0118 14.2V11a6 6 0 10-12 0v3.2a2 2 0 01-.6 1.4L4 17h5m6 0a3 3 0 11-6 0', roles: ['SuperAdmin', 'Admin', 'Manager'], safety: true },
+      ],
+    },
+    {
       label: 'Billing & Finance', hint: 'Billing, accounting and point of sale', icon: 'M9 14l6-6m-5.5.5h.01m4.99 5h.01M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16l3.5-2 3.5 2 3.5-2 3.5 2z',
       children: [
         { label: 'Billing', hint: 'Invoices, payments, AR, claims and eligibility', path: '/dashboard/billing', icon: 'M9 14l6-6m-5.5.5h.01m4.99 5h.01M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16l3.5-2 3.5 2 3.5-2 3.5 2z', roles: ['SuperAdmin', 'Admin', 'Manager'], billing: true },
@@ -259,12 +281,14 @@ export class DashboardLayout {
     const authorizationsOk = this.authorizationsAllowed();
     const billingOk = this.billingAllowed();
     const messagesOk = this.messagesCanView();
+    const safetyOk = this.safetyAllowed();
     const visible = (item: NavItem) =>
       (!item.roles || (role && item.roles.includes(role))) &&
       (!item.analysis || analysisOk) &&
       (!item.authorizations || authorizationsOk) &&
       (!item.billing || billingOk) &&
       (!item.messages || messagesOk) &&
+      (!item.safety || safetyOk) &&
       (!item.monitoring || monitoringOk) &&
       (!item.training || trainingOk);
 

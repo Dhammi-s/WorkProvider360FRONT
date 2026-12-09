@@ -1,0 +1,144 @@
+<!-- =============================================================================
+     WorkProvider360 - Multi-tenant SaaS platform
+     Developed by : Jasmeet Singh  (Full Stack Software Engineer)
+     ============================================================================= -->
+<section>
+  <div class="flex flex-wrap items-center justify-between gap-4">
+    <div>
+      <h1 class="text-2xl font-extrabold tracking-tight text-slate-900">Live monitoring</h1>
+      <p class="mt-1 text-sm text-slate-500">Visits in progress, the area watched around each one and public reports nearby.</p>
+    </div>
+    @if (!blocked()) {
+      <div class="flex items-center gap-3">
+        @if (refreshedOn()) {
+          <span class="text-xs text-slate-400">Updated {{ refreshedOn() | date: 'h:mm:ss a' }} · refreshes every minute</span>
+        }
+        <button type="button" (click)="refresh()" class="wp-btn-ghost">Refresh</button>
+      </div>
+    }
+  </div>
+
+  <app-safety-disclaimer />
+
+  @if (blocked()) {
+    <app-safety-blocked [message]="blocked()" [showSettings]="showSettingsLink()" />
+  } @else {
+    <app-alert type="error" [message]="error()" />
+
+    <div class="mt-6 grid grid-cols-1 gap-4 lg:grid-cols-[320px_1fr]">
+      <!-- Side list -->
+      <div class="wp-card overflow-hidden !p-0">
+        <div class="border-b border-slate-100 px-4 py-3">
+          <p class="text-sm font-bold text-slate-900">Monitored visits</p>
+          <p class="text-xs text-slate-400">{{ mapped().length }} on the map</p>
+        </div>
+        <div class="max-h-[64vh] overflow-y-auto">
+          <div class="divide-y divide-slate-100">
+            @for (s of mapped(); track s.sessionId) {
+              <button type="button" (click)="select(s)"
+                class="flex w-full items-start gap-3 px-4 py-3 text-left transition hover:bg-slate-50"
+                [class.bg-brand-50]="selected() === s.sessionId">
+                <span class="mt-1 h-3 w-3 shrink-0 rounded-full" [style.background]="sessionColor"></span>
+                <div class="min-w-0 flex-1">
+                  <p class="truncate text-sm font-semibold text-slate-700">{{ s.caregiverName || '—' }}</p>
+                  <p class="truncate text-xs text-slate-500">{{ s.customerName || s.scheduleTitle || '—' }}</p>
+                  <p class="mt-0.5 text-[11px] text-slate-400">
+                    {{ sourceLabel(s.locationSource) }}
+                    @if (s.officialIncidents) { · <span class="font-semibold text-red-700">{{ s.officialIncidents }} official</span> }
+                    @if (s.unverifiedIncidents) { · {{ s.unverifiedIncidents }} unverified }
+                  </p>
+                </div>
+                <a [routerLink]="['/dashboard/safety/sessions', s.sessionId]" (click)="$event.stopPropagation()" class="shrink-0 text-xs font-semibold text-brand-700 hover:text-brand-800">Open</a>
+              </button>
+            } @empty {
+              <p class="px-4 py-8 text-center text-sm text-slate-400">No visits are being monitored right now.</p>
+            }
+          </div>
+
+          @if (noLocation().length) {
+            <div class="border-t border-slate-100 bg-amber-50/40 px-4 py-3">
+              <p class="text-xs font-bold uppercase tracking-wide text-amber-700">Location unavailable</p>
+              <p class="text-[11px] text-slate-500">No client coordinates or clock-in GPS, so nothing is checked for these visits.</p>
+            </div>
+            <div class="divide-y divide-slate-100">
+              @for (s of noLocation(); track s.sessionId) {
+                <a [routerLink]="['/dashboard/safety/sessions', s.sessionId]" class="block px-4 py-2.5 hover:bg-slate-50">
+                  <p class="truncate text-sm font-semibold text-slate-700">{{ s.caregiverName || '—' }}</p>
+                  <p class="truncate text-xs text-slate-500">{{ s.customerName || s.scheduleTitle || '—' }}</p>
+                </a>
+              }
+            </div>
+          }
+
+          @if (other().length) {
+            <div class="border-t border-slate-100 px-4 py-3">
+              <p class="text-xs font-bold uppercase tracking-wide text-slate-500">Paused</p>
+            </div>
+            <div class="divide-y divide-slate-100">
+              @for (s of other(); track s.sessionId) {
+                <a [routerLink]="['/dashboard/safety/sessions', s.sessionId]" class="block px-4 py-2.5 hover:bg-slate-50">
+                  <p class="truncate text-sm font-semibold text-slate-700">{{ s.caregiverName || '—' }}</p>
+                  <p class="truncate text-xs text-slate-500">{{ s.customerName || s.scheduleTitle || '—' }}</p>
+                </a>
+              }
+            </div>
+          }
+        </div>
+      </div>
+
+      <!-- Map + legend -->
+      <div class="space-y-4">
+        <div class="wp-card overflow-hidden !p-0">
+          <div id="safety-map" class="h-[56vh] w-full"></div>
+          <div class="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-slate-100 px-4 py-3 text-xs text-slate-600">
+            <span class="inline-flex items-center gap-2">
+              <span class="h-3 w-3 rounded-full border-2 border-white shadow" [style.background]="sessionColor"></span>
+              Monitored visit (circle = watch radius)
+            </span>
+            @for (l of legend; track l.value) {
+              <span class="inline-flex items-center gap-2">
+                <span class="h-3 w-3 rounded-full border-2" [style.borderColor]="l.color" [style.background]="l.dashed ? 'transparent' : l.color" [style.borderStyle]="l.dashed ? 'dashed' : 'solid'"></span>
+                {{ l.label }}
+              </span>
+            }
+          </div>
+        </div>
+
+        <!-- Nearby reports -->
+        <div class="wp-card overflow-hidden !p-0">
+          <div class="border-b border-slate-100 px-6 py-4">
+            <h2 class="text-base font-bold text-slate-900">Nearby reports</h2>
+            <p class="text-xs text-slate-500">Alerts and reports near the monitored visits. Area-wide alerts have no point on the map.</p>
+          </div>
+          @if (incidents().length === 0) {
+            <p class="py-8 text-center text-sm text-slate-400">Nothing reported near the monitored visits.</p>
+          } @else {
+            <ul class="max-h-[40vh] divide-y divide-slate-100 overflow-y-auto">
+              @for (i of incidents(); track i.incidentId) {
+                <li class="flex items-start gap-3 px-6 py-3 text-sm">
+                  <span class="mt-1 h-3 w-3 shrink-0 rounded-full border-2" [style.borderColor]="colorOf(i.verificationStatus)"
+                    [style.background]="i.verificationStatus === 'Unverified' ? 'transparent' : colorOf(i.verificationStatus)"
+                    [style.borderStyle]="i.verificationStatus === 'Unverified' ? 'dashed' : 'solid'"></span>
+                  <div class="min-w-0 flex-1">
+                    <button type="button" (click)="focusIncident(i)" class="text-left font-semibold text-slate-800 hover:text-brand-700" [disabled]="i.latitude == null">{{ i.title }}</button>
+                    <div class="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-500">
+                      <span class="rounded-full px-2 py-0.5 font-semibold" [class]="verificationClass(i.verificationStatus)">{{ verificationLabel(i.verificationStatus) }}</span>
+                      <span>{{ categoryLabel(i.category) }}</span>
+                      @if (i.distanceMeters != null) { <span>· {{ distance(i.distanceMeters) }} away</span> }
+                      @else if (i.matchType === 'Area') { <span>· visit is inside the alert area</span> }
+                      @if (i.sessionIds.length > 1) { <span>· near {{ i.sessionIds.length }} visits</span> }
+                      @if (i.isCancelled) { <span class="text-slate-400">· cancelled by the source</span> }
+                    </div>
+                  </div>
+                  @if (i.sourceUrl) {
+                    <a [href]="i.sourceUrl" target="_blank" rel="noopener noreferrer" class="shrink-0 text-xs font-semibold text-brand-700 hover:text-brand-800">Source</a>
+                  }
+                </li>
+              }
+            </ul>
+          }
+        </div>
+      </div>
+    </div>
+  }
+</section>

@@ -1,0 +1,109 @@
+<!-- =============================================================================
+     WorkProvider360 - Multi-tenant SaaS platform
+     Developed by : Jasmeet Singh  (Full Stack Software Engineer)
+     ============================================================================= -->
+<section>
+  <div>
+    <h1 class="text-2xl font-extrabold tracking-tight text-slate-900">Safety incidents</h1>
+    <p class="mt-1 text-sm text-slate-500">Weather alerts, earthquakes and city 911 dispatch reports found near monitored visits.</p>
+  </div>
+
+  <app-safety-disclaimer />
+
+  @if (blocked()) {
+    <app-safety-blocked [message]="blocked()" [showSettings]="showSettingsLink()" />
+  } @else {
+    <app-alert type="error" [message]="error()" />
+
+    <div class="wp-card mt-4 overflow-hidden !p-0">
+      <div class="flex flex-wrap items-end gap-3 border-b border-slate-100 px-6 py-4">
+        <div>
+          <label class="wp-label">Verification</label>
+          <select class="wp-input !w-auto !py-2" [ngModel]="verification()" (ngModelChange)="verification.set($event); applyFilters()">
+            <option value="">All</option>
+            @for (v of verifications; track v.value) { <option [value]="v.value">{{ v.label }}</option> }
+          </select>
+        </div>
+        <div>
+          <label class="wp-label">Category</label>
+          <select class="wp-input !w-auto !py-2" [ngModel]="category()" (ngModelChange)="category.set($event); applyFilters()">
+            <option value="">All categories</option>
+            @for (c of categories; track c.value) { <option [value]="c.value">{{ c.label }}</option> }
+          </select>
+        </div>
+        <div>
+          <label class="wp-label">From</label>
+          <input type="date" class="wp-input !py-2" [ngModel]="from()" (ngModelChange)="from.set($event ?? ''); applyFilters()" />
+        </div>
+        <div>
+          <label class="wp-label">to</label>
+          <input type="date" class="wp-input !py-2" [min]="from()" [ngModel]="to()" (ngModelChange)="to.set($event ?? ''); applyFilters()" />
+        </div>
+      </div>
+
+      @if (loading()) {
+        <div class="py-16 text-center text-sm text-slate-400">Loading…</div>
+      } @else if (items().length === 0) {
+        <div class="py-16 text-center text-sm text-slate-500">No incidents match the filters.</div>
+      } @else {
+        <div class="max-h-[64vh] overflow-auto">
+          <table class="min-w-full divide-y divide-slate-100 text-sm">
+            <thead class="sticky top-0 z-10 bg-slate-50 text-left text-xs font-semibold uppercase tracking-wide text-slate-400">
+              <tr>
+                <th class="px-4 py-3">Incident</th>
+                <th class="px-4 py-3">Verification</th>
+                <th class="px-4 py-3">Category</th>
+                <th class="px-4 py-3">When</th>
+                <th class="px-4 py-3">Visits</th>
+                <th class="px-4 py-3"></th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+              @for (i of items(); track i.incidentId) {
+                <tr class="hover:bg-slate-50/60">
+                  <td class="px-4 py-3">
+                    <button type="button" (click)="toggle(i.incidentId)" class="text-left font-semibold text-slate-800 hover:text-brand-700">{{ i.title }}</button>
+                    <div class="text-xs text-slate-500">
+                      {{ i.eventType || '' }}{{ i.eventType && i.severity ? ' · ' : '' }}{{ i.severity || '' }}
+                      @if (i.magnitude != null) { · M{{ i.magnitude }} }
+                      @if (i.isCancelled) { <span class="ml-1 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-500">Cancelled</span> }
+                    </div>
+                    @if (expanded() === i.incidentId) {
+                      <div class="mt-2 max-w-xl space-y-1 text-xs text-slate-600">
+                        @if (i.description) { <p class="whitespace-pre-line">{{ i.description }}</p> }
+                        @if (i.areaDescription) { <p><span class="font-semibold">Area:</span> {{ i.areaDescription }}</p> }
+                        @if (i.certainty || i.urgency) { <p>Certainty {{ i.certainty || '—' }} · urgency {{ i.urgency || '—' }}</p> }
+                        @if (i.effectiveUtc || i.expiresUtc) {
+                          <p>
+                            @if (i.effectiveUtc) { From {{ utc(i.effectiveUtc) | date: 'MMM d, h:mm a' }} }
+                            @if (i.expiresUtc) { until {{ utc(i.expiresUtc) | date: 'MMM d, h:mm a' }} }
+                          </p>
+                        }
+                        <p class="text-slate-400">First seen {{ utc(i.firstSeenOn) | date: 'MMM d, h:mm a' }} · last seen {{ utc(i.lastSeenOn) | date: 'MMM d, h:mm a' }}</p>
+                      </div>
+                    }
+                  </td>
+                  <td class="px-4 py-3 whitespace-nowrap">
+                    <span class="rounded-full px-2.5 py-1 text-xs font-semibold" [class]="verificationClass(i.verificationStatus)">{{ verificationLabel(i.verificationStatus) }}</span>
+                  </td>
+                  <td class="px-4 py-3 whitespace-nowrap text-slate-600">{{ categoryLabel(i.category) }}</td>
+                  <td class="px-4 py-3 whitespace-nowrap text-xs text-slate-500">{{ utc(i.occurredUtc || i.effectiveUtc || i.firstSeenOn) | date: 'MMM d, h:mm a' }}</td>
+                  <td class="px-4 py-3 whitespace-nowrap text-xs text-slate-500">{{ i.sessionCount ?? '—' }}</td>
+                  <td class="px-4 py-3 text-right whitespace-nowrap text-xs">
+                    @if (i.sourceUrl) {
+                      <a [href]="i.sourceUrl" target="_blank" rel="noopener noreferrer" class="font-semibold text-brand-700 hover:text-brand-800">{{ i.sourceName || 'Source' }}</a>
+                    } @else {
+                      <span class="text-slate-400">{{ i.sourceName || '' }}</span>
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <app-paginator [total]="total()" [page]="page()" [pageSize]="pageSize()" [pageSizeOptions]="[10, 25, 50, 100]"
+          (pageChange)="onPage($event)" (pageSizeChange)="onPageSize($event)" />
+      }
+    </div>
+  }
+</section>

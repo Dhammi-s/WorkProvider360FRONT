@@ -76,6 +76,7 @@
                   <a
                     [routerLink]="child.path"
                     routerLinkActive="wp-nav-active"
+                    [routerLinkActiveOptions]="{ exact: !!child.exact }"
                     (click)="closeSidebar()"
                     class="wp-nav-item flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-white/70 hover:text-white"
                   >
@@ -162,6 +163,7 @@
         <a
           [routerLink]="child.path"
           routerLinkActive="wp-flyout-active"
+          [routerLinkActiveOptions]="{ exact: !!child.exact }"
           role="menuitem"
           (click)="closeFlyout(); closeSidebar()"
           class="wp-flyout-item"

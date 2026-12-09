@@ -313,6 +313,52 @@ export const routes: Routes = [
         title: 'Live map · WorkProvider360',
       },
       {
+        path: 'safety',
+        canActivate: [roleGuard],
+        data: { roles: ['SuperAdmin', 'Admin', 'Manager'] },
+        loadComponent: () =>
+          import('./features/dashboard/safety/safety-dashboard/safety-dashboard').then((m) => m.SafetyDashboardPage),
+        title: 'Safety · WorkProvider360',
+      },
+      {
+        path: 'safety/live',
+        canActivate: [roleGuard],
+        data: { roles: ['SuperAdmin', 'Admin', 'Manager'] },
+        loadComponent: () => import('./features/dashboard/safety/safety-live/safety-live').then((m) => m.SafetyLive),
+        title: 'Live monitoring · WorkProvider360',
+      },
+      {
+        path: 'safety/incidents',
+        canActivate: [roleGuard],
+        data: { roles: ['SuperAdmin', 'Admin', 'Manager'] },
+        loadComponent: () =>
+          import('./features/dashboard/safety/safety-incidents/safety-incidents').then((m) => m.SafetyIncidents),
+        title: 'Safety incidents · WorkProvider360',
+      },
+      {
+        path: 'safety/alerts',
+        canActivate: [roleGuard],
+        data: { roles: ['SuperAdmin', 'Admin', 'Manager'] },
+        loadComponent: () => import('./features/dashboard/safety/safety-alerts/safety-alerts').then((m) => m.SafetyAlerts),
+        title: 'Safety alerts · WorkProvider360',
+      },
+      {
+        path: 'safety/alerts/:id',
+        canActivate: [roleGuard],
+        data: { roles: ['SuperAdmin', 'Admin', 'Manager'] },
+        loadComponent: () =>
+          import('./features/dashboard/safety/safety-alert-detail/safety-alert-detail').then((m) => m.SafetyAlertDetailPage),
+        title: 'Safety alert · WorkProvider360',
+      },
+      {
+        path: 'safety/sessions/:id',
+        canActivate: [roleGuard],
+        data: { roles: ['SuperAdmin', 'Admin', 'Manager'] },
+        loadComponent: () =>
+          import('./features/dashboard/safety/safety-session-detail/safety-session-detail').then((m) => m.SafetySessionDetailPage),
+        title: 'Monitored visit · WorkProvider360',
+      },
+      {
         path: 'settings',
         canActivate: [roleGuard],
         data: { roles: ['SuperAdmin', 'Admin', 'Manager'] },

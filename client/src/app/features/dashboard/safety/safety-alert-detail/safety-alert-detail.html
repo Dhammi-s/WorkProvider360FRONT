@@ -1,0 +1,125 @@
+<!-- =============================================================================
+     WorkProvider360 - Multi-tenant SaaS platform
+     Developed by : Jasmeet Singh  (Full Stack Software Engineer)
+     ============================================================================= -->
+<section>
+  <a routerLink="/dashboard/safety/alerts" class="wp-link text-sm">← Safety alerts</a>
+
+  @if (blocked()) {
+    <app-safety-disclaimer />
+    <app-safety-blocked [message]="blocked()" [showSettings]="showSettingsLink()" />
+  } @else if (loading() && !detail()) {
+    <div class="py-16 text-center text-sm text-slate-400">Loading…</div>
+  } @else if (detail(); as d) {
+    <div class="mt-3 flex flex-wrap items-start justify-between gap-4">
+      <div class="min-w-0">
+        <h1 class="text-2xl font-extrabold tracking-tight text-slate-900">{{ d.alert.title }}</h1>
+        <div class="mt-2 flex flex-wrap items-center gap-2 text-xs">
+          <span class="rounded-full px-2.5 py-1 font-semibold" [class]="verificationClass(d.alert.verificationStatus)">{{ verificationLabel(d.alert.verificationStatus) }}</span>
+          <span class="rounded-full px-2.5 py-1 font-semibold" [class]="alertStatusClass(d.alert.status)">{{ d.alert.status }}</span>
+          <span class="text-slate-500">{{ categoryLabel(d.alert.category) }}{{ d.alert.eventType ? ' · ' + d.alert.eventType : '' }}{{ d.alert.severity ? ' · ' + d.alert.severity : '' }}</span>
+          <span class="text-slate-400">Raised {{ utc(d.alert.createdOn) | date: 'MMM d, y, h:mm a' }}</span>
+          @if (d.alert.isCancelled) { <span class="rounded-full bg-slate-100 px-2.5 py-1 font-semibold text-slate-500">Cancelled by the source</span> }
+        </div>
+      </div>
+      @if (canAct()) {
+        <div class="flex gap-2">
+          <button type="button" (click)="acting.set('acknowledge')" class="wp-btn-primary">Acknowledge</button>
+          <button type="button" (click)="acting.set('dismiss')" class="wp-btn-ghost">Dismiss</button>
+        </div>
+      }
+    </div>
+
+    <app-safety-disclaimer />
+    <app-alert type="error" [message]="error()" />
+
+    <div class="mt-6 grid grid-cols-1 gap-4 xl:grid-cols-3">
+      <div class="space-y-4 xl:col-span-2">
+        <!-- Message -->
+        <div class="wp-card">
+          <h2 class="text-base font-bold text-slate-900">Alert</h2>
+          @if (d.alert.message) { <p class="mt-2 whitespace-pre-line text-sm text-slate-700">{{ d.alert.message }}</p> }
+          @if (d.alert.expiresUtc) { <p class="mt-2 text-xs text-slate-500">Expires {{ utc(d.alert.expiresUtc) | date: 'MMM d, h:mm a' }}</p> }
+          @if (d.alert.status !== 'Open') {
+            <div class="mt-4 rounded-xl bg-slate-50 px-4 py-3 text-sm text-slate-600">
+              {{ d.alert.status }}{{ d.alert.closedByName ? ' by ' + d.alert.closedByName : '' }}
+              @if (d.alert.closedOn) { on {{ utc(d.alert.closedOn) | date: 'MMM d, h:mm a' }} }
+              @if (d.alert.resolutionNote) { <p class="mt-1 whitespace-pre-line text-slate-700">“{{ d.alert.resolutionNote }}”</p> }
+            </div>
+          }
+        </div>
+
+        <!-- Incident -->
+        @if (d.incident; as i) {
+          <div class="wp-card">
+            <div class="flex items-start justify-between gap-3">
+              <div>
+                <h2 class="text-base font-bold text-slate-900">Source report</h2>
+                <p class="text-xs text-slate-500">{{ i.sourceName || i.providerKey }}</p>
+              </div>
+              @if (i.sourceUrl) {
+                <a [href]="i.sourceUrl" target="_blank" rel="noopener noreferrer" class="wp-link shrink-0 text-sm">Open source</a>
+              }
+            </div>
+            <p class="mt-3 font-semibold text-slate-800">{{ i.title }}</p>
+            @if (i.description) { <p class="mt-1 whitespace-pre-line text-sm text-slate-600">{{ i.description }}</p> }
+            <dl class="mt-3 grid grid-cols-1 gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
+              @if (i.areaDescription) { <div><dt class="text-xs text-slate-400">Area</dt><dd class="text-slate-700">{{ i.areaDescription }}</dd></div> }
+              @if (i.distanceMeters != null) { <div><dt class="text-xs text-slate-400">Distance from the visit</dt><dd class="text-slate-700">{{ distance(i.distanceMeters) }}</dd></div> }
+              @if (i.matchType === 'Area') { <div><dt class="text-xs text-slate-400">Match</dt><dd class="text-slate-700">Visit is inside the alert area</dd></div> }
+              @if (i.magnitude != null) { <div><dt class="text-xs text-slate-400">Magnitude</dt><dd class="text-slate-700">{{ i.magnitude }}</dd></div> }
+              @if (i.severity) { <div><dt class="text-xs text-slate-400">Severity</dt><dd class="text-slate-700">{{ i.severity }}</dd></div> }
+              @if (i.certainty) { <div><dt class="text-xs text-slate-400">Certainty</dt><dd class="text-slate-700">{{ i.certainty }}</dd></div> }
+              @if (i.urgency) { <div><dt class="text-xs text-slate-400">Urgency</dt><dd class="text-slate-700">{{ i.urgency }}</dd></div> }
+              @if (i.occurredUtc) { <div><dt class="text-xs text-slate-400">Occurred</dt><dd class="text-slate-700">{{ utc(i.occurredUtc) | date: 'MMM d, h:mm a' }}</dd></div> }
+              @if (i.effectiveUtc) { <div><dt class="text-xs text-slate-400">Effective</dt><dd class="text-slate-700">{{ utc(i.effectiveUtc) | date: 'MMM d, h:mm a' }}</dd></div> }
+              @if (i.expiresUtc) { <div><dt class="text-xs text-slate-400">Expires</dt><dd class="text-slate-700">{{ utc(i.expiresUtc) | date: 'MMM d, h:mm a' }}</dd></div> }
+            </dl>
+          </div>
+        }
+      </div>
+
+      <div class="space-y-4">
+        <!-- Visit -->
+        @if (d.session; as s) {
+          <div class="wp-card">
+            <div class="flex items-center justify-between">
+              <h2 class="text-base font-bold text-slate-900">Visit</h2>
+              <a [routerLink]="['/dashboard/safety/sessions', s.sessionId]" class="wp-link text-sm">Open</a>
+            </div>
+            <p class="mt-2 font-semibold text-slate-800">{{ s.caregiverName || '—' }}</p>
+            <p class="text-sm text-slate-500">{{ s.customerName || s.scheduleTitle || '—' }}</p>
+            <div class="mt-2 flex flex-wrap items-center gap-2 text-xs">
+              <span class="rounded-full px-2.5 py-1 font-semibold" [class]="sessionStatusClass(s.status)">{{ sessionStatusLabel(s.status) }}</span>
+              <span class="text-slate-500">Location source: {{ sourceLabel(s.locationSource) }}</span>
+            </div>
+          </div>
+        }
+
+        <!-- Recipients -->
+        <div class="wp-card">
+          <h2 class="text-base font-bold text-slate-900">Notified</h2>
+          @if (d.recipients.length === 0) {
+            <p class="mt-2 text-sm text-slate-400">Nobody was notified.</p>
+          } @else {
+            <ul class="mt-2 divide-y divide-slate-100">
+              @for (r of d.recipients; track r.userId) {
+                <li class="flex items-center justify-between gap-3 py-2 text-sm">
+                  <span class="text-slate-700">{{ r.fullName }} @if (r.isCaregiver) { <span class="text-xs text-slate-400">(caregiver)</span> }</span>
+                  <span class="text-xs text-slate-400">{{ r.notifiedOn ? (utc(r.notifiedOn) | date: 'MMM d, h:mm a') : '—' }}</span>
+                </li>
+              }
+            </ul>
+          }
+        </div>
+      </div>
+    </div>
+
+    @if (acting(); as action) {
+      <app-safety-alert-action-dialog [alert]="d.alert" [action]="action" (closed)="acting.set(null)" (done)="onDone()" />
+    }
+  } @else {
+    <app-safety-disclaimer />
+    <app-alert type="error" [message]="error()" />
+  }
+</section>
