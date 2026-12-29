@@ -12,12 +12,15 @@ import { AuthService } from '../../../core/services/auth.service';
 import { AgencyService } from '../../../core/services/agency.service';
 import { BrandingService } from '../../../core/services/branding.service';
 import { ShortcutService } from '../../../core/services/shortcut.service';
+import { ChatService } from '../../../core/services/chat.service';
 
 interface PortalNav {
   label: string;
   path: string;
   icon: string;
   exact?: boolean;
+  /** Shows the number of unread chat messages. */
+  chat?: boolean;
 }
 
 @Component({
@@ -31,6 +34,8 @@ export class PortalLayout {
   readonly agency = inject(AgencyService);
   readonly branding = inject(BrandingService);
   private readonly shortcuts = inject(ShortcutService);
+  private readonly chat = inject(ChatService);
+  readonly chatUnread = this.chat.unread;
 
   readonly sidebarOpen = signal(false);
   readonly menuOpen = signal(false);
@@ -47,6 +52,7 @@ export class PortalLayout {
 
   readonly nav: PortalNav[] = [
     { label: 'Home', path: '/portal', exact: true, icon: 'M3 12l9-9 9 9M5 10v10h5v-6h4v6h5V10' },
+    { label: 'Chat', path: '/portal/chat', chat: true, icon: 'M8 10h8M8 14h5M21 12a8 8 0 01-8 8H5l-2 2V12a8 8 0 018-8h2a8 8 0 018 8z' },
     { label: 'Calendar', path: '/portal/calendar', icon: 'M8 7V3m8 4V3M3 11h18M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z' },
     { label: 'My Visits', path: '/portal/visits', icon: 'M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4' },
     { label: 'Invoices', path: '/portal/invoices', icon: 'M9 14h6m-6-4h6M7 3h8l4 4v12a2 2 0 01-2 2H7a2 2 0 01-2-2V5a2 2 0 012-2z' },
@@ -58,6 +64,7 @@ export class PortalLayout {
     this.branding.load();
     this.shortcuts.load();
     this.agency.load();
+    this.chat.connect();
   }
 
   logout(): void {

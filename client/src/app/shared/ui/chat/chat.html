@@ -1,0 +1,217 @@
+<!-- =============================================================================
+     WorkProvider360 - Multi-tenant SaaS platform
+     Chat between agency staff, caregivers and clients (ADR-0014)
+     ============================================================================= -->
+
+<div class="flex h-[calc(100dvh-7rem)] min-h-[26rem] overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-card lg:h-[calc(100dvh-8rem)]">
+  <!-- Conversations -->
+  <section class="w-full shrink-0 flex-col border-r border-slate-200 md:flex md:w-80" [class]="selected() ? 'hidden' : 'flex'" aria-label="Chats">
+    <div class="flex items-center justify-between gap-2 px-4 pb-3 pt-4">
+      <h1 class="text-lg font-extrabold tracking-tight text-slate-900">Chat</h1>
+      <button type="button" (click)="dialog.set('new')" class="rounded-lg px-3 py-1.5 text-sm font-semibold text-white" [class]="isClient ? 'bg-portal-600 hover:bg-portal-700' : 'bg-brand-600 hover:bg-brand-700'">New chat</button>
+    </div>
+    <div class="px-4 pb-3">
+      <input type="search" class="wp-input" placeholder="Search chats" aria-label="Search chats" [ngModel]="filter()" (ngModelChange)="filter.set($event)" />
+    </div>
+    @if (!chat.connected() && !loading()) {
+      <p class="mx-4 mb-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800" role="status">Connecting… new messages will appear when you are back online.</p>
+    }
+    <div class="flex-1 overflow-y-auto">
+      @if (loading()) {
+        <p class="py-10 text-center text-sm text-slate-400">Loading…</p>
+      } @else if (loadError()) {
+        <div class="px-4 py-10 text-center text-sm text-slate-500">
+          <p>{{ loadError() }}</p>
+          <button type="button" (click)="loadList()" class="mt-2 font-semibold underline">Try again</button>
+        </div>
+      } @else {
+        @for (c of list(); track c.conversationId) {
+          <button type="button" (click)="open(c.conversationId)" [attr.aria-current]="c.conversationId === selectedId() ? 'true' : null"
+            class="flex w-full items-center gap-3 border-b border-slate-50 px-4 py-3 text-left hover:bg-slate-50" [class]="c.conversationId === selectedId() ? 'bg-slate-100' : ''">
+            @if (picture(c); as src) {
+              <img [src]="src" alt="" class="h-11 w-11 shrink-0 rounded-full object-cover" />
+            } @else {
+              <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-sm font-bold" [class]="isClient ? 'bg-portal-100 text-portal-700' : 'bg-brand-100 text-brand-700'">
+                @if (c.conversationType === 2) {
+                  <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 20h5v-2a4 4 0 00-3-3.87M9 20H4v-2a4 4 0 013-3.87m6-1.13a4 4 0 10-4-4 4 4 0 004 4z" /></svg>
+                } @else {
+                  {{ title(c).charAt(0) }}
+                }
+              </span>
+            }
+            <span class="min-w-0 flex-1">
+              <span class="flex items-baseline justify-between gap-2">
+                <span class="truncate text-sm font-semibold text-slate-900">{{ title(c) }}</span>
+                @if (c.lastMessageOn; as on) {
+                  <span class="shrink-0 text-[11px] text-slate-400">{{ on | date: (isToday(on) ? 'h:mm a' : 'MMM d') }}</span>
+                }
+              </span>
+              <span class="mt-0.5 flex items-center justify-between gap-2">
+                <span class="truncate text-xs" [class]="c.unreadCount ? 'font-semibold text-slate-800' : 'text-slate-500'">{{ preview(c) }}</span>
+                @if (c.unreadCount) {
+                  <span class="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-red-600 px-1.5 text-[11px] font-bold text-white" [attr.aria-label]="c.unreadCount + ' unread'">{{ c.unreadCount > 99 ? '99+' : c.unreadCount }}</span>
+                }
+              </span>
+            </span>
+          </button>
+        } @empty {
+          <div class="px-6 py-12 text-center text-sm text-slate-500">
+            @if (filter()) {
+              <p>No chat matches your search.</p>
+            } @else {
+              <p class="font-semibold text-slate-700">No chats yet</p>
+              <p class="mt-1">{{ isClient ? 'Write to your agency or your caregiver with “New chat”.' : 'Start one with “New chat”.' }}</p>
+            }
+          </div>
+        }
+      }
+    </div>
+  </section>
+
+  <!-- Messages -->
+  <section class="min-w-0 flex-1 flex-col md:flex" [class]="selected() ? 'flex' : 'hidden'" aria-label="Messages">
+    @if (selected(); as c) {
+      <header class="flex items-center gap-3 border-b border-slate-200 px-3 py-2.5 sm:px-4">
+        <button type="button" (click)="close()" class="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 md:hidden" aria-label="Back to chats">
+          <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6" /></svg>
+        </button>
+        <div class="min-w-0 flex-1">
+          <h2 class="truncate text-sm font-bold text-slate-900">{{ title(c) }}</h2>
+          @if (c.conversationType === 2) {
+            <button type="button" (click)="membersOpen.set(!membersOpen())" [attr.aria-expanded]="membersOpen()" class="text-xs text-slate-500 hover:underline">{{ subtitle(c) }}</button>
+          } @else {
+            <p class="text-xs text-slate-500">{{ subtitle(c) }}</p>
+          }
+        </div>
+        @if (c.canManage) {
+          <button type="button" (click)="dialog.set('edit')" class="rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-100">Change group</button>
+        }
+        @if (c.conversationType === 2) {
+          <button type="button" (click)="confirm.set({ kind: 'leave' })" class="rounded-lg px-2.5 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-50">Leave</button>
+        }
+      </header>
+      @if (membersOpen() && c.conversationType === 2) {
+        <ul class="flex max-h-32 flex-wrap gap-1.5 overflow-y-auto border-b border-slate-200 bg-slate-50 px-4 py-2.5">
+          @for (p of c.participants; track p.userId) {
+            <li class="rounded-full bg-white px-3 py-1 text-xs text-slate-700 ring-1 ring-slate-200">{{ p.userId === me ? 'You' : p.userName }} · {{ roleLabel(p.roleId) }}</li>
+          }
+        </ul>
+      }
+
+      <div class="relative min-h-0 flex-1">
+        <div #scroller (scroll)="onScroll()" class="h-full overflow-y-auto bg-slate-50 px-3 py-4 sm:px-5" role="log" aria-label="Messages" tabindex="0">
+          @if (loadingMessages()) {
+            <p class="py-10 text-center text-sm text-slate-400">Loading…</p>
+          } @else if (messagesError()) {
+            <div class="py-10 text-center text-sm text-slate-500">
+              <p>{{ messagesError() }}</p>
+              <button type="button" (click)="loadMessages(c.conversationId)" class="mt-2 font-semibold underline">Try again</button>
+            </div>
+          } @else {
+            @if (hasMore()) {
+              <div class="pb-3 text-center"><button type="button" (click)="loadOlder()" class="text-xs font-semibold text-slate-500 hover:underline">{{ loadingOlder() ? 'Loading…' : 'Show older messages' }}</button></div>
+            }
+            @for (m of messages(); track m.chatId; let i = $index) {
+              @if (showDay(i)) {
+                <p class="my-3 text-center text-[11px] font-semibold text-slate-400">{{ isToday(m.createdOn) ? 'Today' : (m.createdOn | date: 'EEEE, MMM d, y') }}</p>
+              }
+              <div class="group mb-1.5 flex flex-col" [class]="m.sendBy === me ? 'items-end' : 'items-start'">
+                @if (showSender(i)) {
+                  <p class="mb-0.5 mt-1.5 px-1 text-[11px] font-semibold text-slate-500">{{ m.senderName }} · {{ roleLabel(m.senderRoleId) }}</p>
+                }
+                <div class="flex max-w-[85%] items-center gap-1.5 sm:max-w-[70%]" [class.flex-row-reverse]="m.sendBy !== me">
+                  @if (m.sendBy === me && m.messageNo && !m.isDeleted) {
+                    <button type="button" (click)="confirm.set({ kind: 'delete', message: m })" class="shrink-0 rounded p-1 text-slate-300 hover:text-red-600 focus:opacity-100 group-hover:opacity-100 md:opacity-0" aria-label="Delete message" title="Delete message">
+                      <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3m2 0v12a1 1 0 01-1 1H8a1 1 0 01-1-1V7m3 4v5m4-5v5" /></svg>
+                    </button>
+                  }
+                  <div class="min-w-0 rounded-2xl px-3.5 py-2 text-sm"
+                    [class]="m.isDeleted ? 'bg-slate-100 italic text-slate-400' : m.sendBy !== me ? 'bg-white text-slate-800 ring-1 ring-slate-200' : isClient ? 'bg-portal-600 text-white' : 'bg-brand-600 text-white'">
+                    @if (m.isDeleted) {
+                      Message deleted
+                    } @else {
+                      @for (a of m.attachments; track a.id) {
+                        @if (pictures().get(a.id); as src) {
+                          <button type="button" (click)="download(a)" class="mb-1 block" [attr.aria-label]="'Download ' + a.fileName"><img [src]="src" [alt]="a.fileName" (load)="keepEnd()" class="max-h-60 max-w-full rounded-lg object-contain" /></button>
+                        } @else {
+                          <button type="button" (click)="download(a)" class="mb-1 flex max-w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs" [class]="m.sendBy === me ? 'bg-white/15 hover:bg-white/25' : 'bg-slate-100 hover:bg-slate-200'">
+                            <span aria-hidden="true">📎</span><span class="min-w-0 flex-1 truncate font-semibold">{{ a.fileName }}</span><span class="shrink-0 opacity-75">{{ size(a.fileSize) }}</span>
+                          </button>
+                        }
+                      }
+                      @for (f of m.files ?? []; track $index) {
+                        <p class="mb-1 truncate text-xs opacity-80">📎 {{ f.name }}</p>
+                      }
+                      @if (m.chatMessage) {
+                        <p class="whitespace-pre-wrap [overflow-wrap:anywhere]">{{ m.chatMessage }}</p>
+                      }
+                    }
+                  </div>
+                </div>
+                <p class="mt-0.5 px-1 text-[11px] text-slate-400">
+                  @if (m.state === 'failed') {
+                    <span class="font-semibold text-red-600">Not sent.</span>
+                    <button type="button" (click)="retry(m)" class="ml-1 font-semibold text-slate-600 underline">Try again</button>
+                    <button type="button" (click)="discard(m)" class="ml-1.5 underline">Remove</button>
+                  } @else if (m.state === 'sending') {
+                    Sending…
+                  } @else {
+                    {{ m.createdOn | date: 'h:mm a' }}@if (m.sendBy === me && !m.isDeleted) { · {{ receipt(m) }}}
+                  }
+                </p>
+              </div>
+            } @empty {
+              <p class="py-10 text-center text-sm text-slate-500">{{ c.conversationType === 2 ? 'No messages since you joined.' : 'Say hello to ' + title(c) + '.' }}</p>
+            }
+          }
+        </div>
+        @if (newBelow()) {
+          <button type="button" (click)="scrollToEnd(); onScroll()" class="absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full bg-slate-900 px-4 py-1.5 text-xs font-semibold text-white shadow-lg">New messages ↓</button>
+        }
+      </div>
+
+      <p class="h-5 bg-slate-50 px-5 text-xs italic text-slate-500" aria-live="polite">{{ typingText() }}</p>
+
+      @if (c.canSend) {
+        <form (ngSubmit)="send()" class="border-t border-slate-200 p-3">
+          @if (files().length) {
+            <ul class="mb-2 flex flex-wrap gap-1.5">
+              @for (f of files(); track f) {
+                <li class="flex max-w-full items-center gap-1.5 rounded-full bg-slate-100 py-1 pl-3 pr-1.5 text-xs text-slate-700">
+                  <span class="truncate">{{ f.name }}</span><span class="shrink-0 text-slate-400">{{ size(f.size) }}</span>
+                  <button type="button" (click)="removeFile(f)" class="rounded-full px-1.5 font-bold text-slate-500 hover:bg-slate-200" [attr.aria-label]="'Remove ' + f.name">×</button>
+                </li>
+              }
+            </ul>
+          }
+          <div class="flex items-end gap-2">
+            <input #picker type="file" multiple class="hidden" [accept]="accept" (change)="addFiles($event)" />
+            <button type="button" (click)="picker.click()" class="flex h-[46px] w-10 shrink-0 items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100" aria-label="Attach files" title="Attach files (PDF, Word, Excel, JPG, PNG)">
+              <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5l-8.6 8.6a5.5 5.5 0 01-7.8-7.8l8.6-8.6a3.7 3.7 0 015.2 5.2l-8.6 8.6a1.8 1.8 0 01-2.6-2.6l7.9-7.9" /></svg>
+            </button>
+            <textarea #box name="text" rows="1" class="wp-input max-h-32 min-h-10 flex-1 resize-none [field-sizing:content]" placeholder="Write a message" aria-label="Write a message" [maxlength]="maxLength" [ngModel]="text()" (ngModelChange)="onInput($event)" (keydown.enter)="onEnter($event)"></textarea>
+            <button type="submit" [disabled]="!text().trim() && !files().length" class="flex h-[46px] shrink-0 items-center rounded-xl px-4 text-sm font-semibold text-white disabled:opacity-40" [class]="isClient ? 'bg-portal-600 hover:bg-portal-700' : 'bg-brand-600 hover:bg-brand-700'">Send</button>
+          </div>
+        </form>
+      } @else {
+        <p class="border-t border-slate-200 bg-slate-50 px-4 py-3 text-center text-sm text-slate-500">You can no longer send messages in this chat. You can still read it.</p>
+      }
+    } @else {
+      <div class="flex flex-1 flex-col items-center justify-center bg-slate-50 p-8 text-center text-sm text-slate-500">
+        <p class="font-semibold text-slate-700">Choose a chat</p>
+        <p class="mt-1">{{ isClient ? 'Messages with your agency and caregivers appear here.' : 'Messages with your office, caregivers and clients appear here.' }}</p>
+      </div>
+    }
+  </section>
+</div>
+
+@if (dialog(); as d) {
+  <app-chat-people-dialog [canGroup]="canGroup" [edit]="d === 'edit' ? selected() : null" (done)="opened($event)" (closed)="dialog.set(null)" />
+}
+@if (confirm(); as c) {
+  <app-confirm-dialog tone="danger"
+    [title]="c.kind === 'leave' ? 'Leave this group?' : 'Delete this message?'"
+    [message]="c.kind === 'leave' ? 'You will no longer see its messages. Office staff in the group can add you again.' : 'It is removed for everybody in this chat.'"
+    [confirmLabel]="c.kind === 'leave' ? 'Leave group' : 'Delete message'"
+    (confirmed)="confirmed()" (cancelled)="confirm.set(null)" />
+}

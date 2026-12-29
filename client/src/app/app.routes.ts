@@ -313,6 +313,11 @@ export const routes: Routes = [
         title: 'Meetings · WorkProvider360',
       },
       {
+        path: 'chat',
+        loadComponent: () => import('./shared/ui/chat/chat').then((m) => m.Chat),
+        title: 'Chat · WorkProvider360',
+      },
+      {
         // Send custom message (ADR-0006); the pages also check the message access (canView / canSend).
         path: 'messages',
         canActivate: [roleGuard],
@@ -452,6 +457,12 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./features/portal/portal-calendar/portal-calendar').then((m) => m.PortalCalendar),
         title: 'Calendar · WorkProvider360',
+      },
+      {
+        // Same page as /dashboard/chat, in the portal's colours.
+        path: 'chat',
+        loadComponent: () => import('./shared/ui/chat/chat').then((m) => m.Chat),
+        title: 'Chat · WorkProvider360',
       },
       {
         path: 'visits',
