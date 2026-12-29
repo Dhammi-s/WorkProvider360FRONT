@@ -1,0 +1,74 @@
+<!-- =============================================================================
+     WorkProvider360 - Multi-tenant SaaS platform
+     Chat between agency staff, caregivers and clients (ADR-0014)
+     ============================================================================= -->
+
+<div class="fixed inset-0 z-[60] flex items-end justify-center sm:items-center sm:p-4" role="dialog" aria-modal="true" [attr.aria-label]="edit() ? 'Change group' : 'New chat'" (keydown.escape)="closed.emit()">
+  <div class="fixed inset-0 bg-slate-900/50" (click)="closed.emit()"></div>
+  <div class="relative z-10 flex max-h-[85dvh] w-full max-w-md flex-col rounded-t-2xl bg-white shadow-2xl sm:rounded-2xl">
+    <div class="flex items-center justify-between border-b border-slate-100 px-5 py-4">
+      <h2 class="text-base font-bold text-slate-900">{{ edit() ? 'Change group' : group() ? 'New group' : 'New chat' }}</h2>
+      <button type="button" (click)="closed.emit()" class="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600" aria-label="Close">
+        <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>
+      </button>
+    </div>
+
+    <div class="space-y-3 px-5 pt-4">
+      @if (canGroup() && !edit()) {
+        <div class="flex gap-1 rounded-xl bg-slate-100 p-1 text-sm font-semibold" role="group" aria-label="Kind of chat">
+          <button type="button" (click)="group.set(false)" [attr.aria-pressed]="!group()" class="flex-1 rounded-lg py-1.5" [class]="!group() ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'">One person</button>
+          <button type="button" (click)="group.set(true)" [attr.aria-pressed]="group()" class="flex-1 rounded-lg py-1.5" [class]="group() ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'">Group</button>
+        </div>
+      }
+      @if (group()) {
+        <input type="text" class="wp-input" maxlength="200" placeholder="Group name" aria-label="Group name" [ngModel]="name()" (ngModelChange)="name.set($event)" />
+        @if (picked().length) {
+          <div class="flex max-h-24 flex-wrap gap-1.5 overflow-y-auto">
+            @for (p of picked(); track p.userId) {
+              <button type="button" (click)="choose(p)" class="flex items-center gap-1 rounded-full bg-slate-100 py-1 pl-3 pr-2 text-xs font-semibold text-slate-700 hover:bg-slate-200" [attr.aria-label]="'Remove ' + p.userName">
+                {{ p.userName }} <span aria-hidden="true">×</span>
+              </button>
+            }
+          </div>
+        }
+        <p class="text-xs text-slate-500">Everybody in a group sees the names and messages of the others. New members only see messages from now on.</p>
+      }
+      <input type="search" class="wp-input" placeholder="Search by name" aria-label="Search by name" [ngModel]="search()" (ngModelChange)="onSearch($event)" />
+      @if (error()) {
+        <p class="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">{{ error() }}</p>
+      }
+    </div>
+
+    <div class="mt-2 min-h-40 flex-1 overflow-y-auto px-3 pb-3">
+      @if (loading()) {
+        <p class="py-8 text-center text-sm text-slate-400">Loading…</p>
+      } @else {
+        @for (p of people(); track p.userId) {
+          <button type="button" (click)="choose(p)" [disabled]="saving()" [attr.aria-pressed]="group() ? isPicked(p) : null" class="flex w-full items-center gap-3 rounded-xl px-2 py-2 text-left hover:bg-slate-50 disabled:opacity-60">
+            @if (p.profileImage) {
+              <img [src]="p.profileImage" alt="" class="h-10 w-10 shrink-0 rounded-full object-cover" />
+            } @else {
+              <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-200 text-sm font-bold text-slate-600">{{ p.userName.charAt(0) }}</span>
+            }
+            <span class="min-w-0 flex-1">
+              <span class="block truncate text-sm font-semibold text-slate-800">{{ p.userName }}</span>
+              <span class="block text-xs text-slate-500">{{ roleLabel(p.roleId) }}</span>
+            </span>
+            @if (group()) {
+              <span class="flex h-5 w-5 shrink-0 items-center justify-center rounded border text-xs" [class]="isPicked(p) ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-slate-300'">{{ isPicked(p) ? '✓' : '' }}</span>
+            }
+          </button>
+        } @empty {
+          <p class="py-8 text-center text-sm text-slate-500">{{ search() ? 'Nobody found with this name.' : 'There is nobody you can chat with yet.' }}</p>
+        }
+      }
+    </div>
+
+    @if (group()) {
+      <div class="flex justify-end gap-2 border-t border-slate-100 px-5 py-3">
+        <button type="button" (click)="closed.emit()" class="wp-btn-ghost">Cancel</button>
+        <button type="button" (click)="save()" [disabled]="!canSave()" class="wp-btn-primary">{{ saving() ? 'Saving…' : edit() ? 'Save group' : 'Create group' }}</button>
+      </div>
+    }
+  </div>
+</div>

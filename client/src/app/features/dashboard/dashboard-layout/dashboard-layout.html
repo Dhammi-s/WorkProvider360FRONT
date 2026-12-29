@@ -230,6 +230,9 @@
             class="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-slate-900 transition hover:bg-slate-100"
           >
             <svg class="h-5 w-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path [attr.d]="item.icon" /></svg>
+            @if (item.chat && chatUnread()) {
+              <span class="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-bold text-white ring-2 ring-white" [attr.aria-label]="chatUnread() + ' unread'">{{ chatUnread() > 99 ? '99+' : chatUnread() }}</span>
+            }
             @if (item.messages === 'send' && messagesFailed()) {
               <span class="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-red-500 ring-2 ring-white" title="Some recent messages have failed recipients"></span>
             }
@@ -275,5 +278,7 @@
   </div>
 
   <!-- In-app assistant (project-scoped chatbot) -->
-  <app-chat-widget />
+  @if (!onChatPage()) {
+    <app-chat-widget />
+  }
 </div>
