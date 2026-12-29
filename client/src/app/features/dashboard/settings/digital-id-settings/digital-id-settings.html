@@ -1,0 +1,168 @@
+<!-- WorkProvider360 - Multi-tenant SaaS platform. Digital ID cards (ADR-0013). -->
+<div class="wp-card">
+  <div class="flex items-start justify-between gap-4">
+    <div>
+      <h3 class="text-base font-bold text-slate-900">ID Cards</h3>
+      <p class="mt-1 text-sm text-slate-500">Staff and client ID cards with a QR code: who may use them, how they look and what a scan shows.</p>
+    </div>
+    @if (!canEdit()) { <span class="shrink-0 rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-500">Read only</span> }
+  </div>
+
+  @if (loading()) {
+    <p class="mt-4 text-sm text-slate-400">Loading…</p>
+  } @else if (loadError()) {
+    <div class="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{{ loadError() }} <button type="button" (click)="load()" class="ml-2 font-semibold underline">Try again</button></div>
+  } @else if (form(); as f) {
+    <!-- Who can see / make cards -->
+    <div class="mt-6 space-y-3 rounded-xl border border-slate-200 p-4">
+      <h4 class="text-sm font-bold text-slate-800">Who can see and make cards</h4>
+      <p class="-mt-2 text-xs text-slate-500">Super Admins can always make cards. Admins and Managers only work with their own office.</p>
+      <div class="grid grid-cols-1 gap-4 xl:grid-cols-2">
+        <div>
+          <label class="wp-label" for="id-admin">Admin</label>
+          <select id="id-admin" class="wp-input" [ngModel]="adminAccess()" (ngModelChange)="adminAccess.set($event)" [disabled]="!isSuperAdmin() || savingAccess()">
+            @for (l of levels; track l.value) { <option [value]="l.value">{{ l.label }}</option> }
+          </select>
+          @if (canEdit() && !isSuperAdmin()) { <p class="mt-1 text-xs text-slate-400">Only a Super Admin can change this.</p> }
+        </div>
+        <div>
+          <label class="wp-label" for="id-manager">Manager</label>
+          <select id="id-manager" class="wp-input" [ngModel]="managerAccess()" (ngModelChange)="managerAccess.set($event)" [disabled]="!canEdit() || savingAccess()">
+            @for (l of levels; track l.value) { <option [value]="l.value">{{ l.label }}</option> }
+          </select>
+        </div>
+      </div>
+      @if (canEdit()) {
+        <div class="flex justify-end"><button type="button" class="wp-btn-primary !px-4 !py-2.5" (click)="saveAccess()" [disabled]="savingAccess() || !accessDirty()">Save access</button></div>
+      }
+    </div>
+
+    <fieldset [disabled]="!canEdit() || saving()" class="contents">
+      <!-- Design -->
+      <h4 class="mt-7 text-sm font-bold text-slate-800">Design</h4>
+      <div class="mt-3 grid gap-6 lg:grid-cols-2">
+        <div class="space-y-4">
+          <div>
+            <label class="wp-label" for="id-tpl">Template</label>
+            <select id="id-tpl" class="wp-input" [ngModel]="f.templateName" (ngModelChange)="patch({ templateName: $event })">
+              <option value="Classic">Classic: colour band on top</option>
+              <option value="Modern">Modern: colour panel on the left</option>
+              <option value="Minimal">Minimal: mostly white, saves ink</option>
+            </select>
+          </div>
+          <div class="grid grid-cols-2 gap-4">
+            <div><label class="wp-label" for="id-c1">Main colour</label><input id="id-c1" type="color" class="h-11 w-full cursor-pointer rounded-xl border border-slate-200 bg-white p-1" [ngModel]="f.primaryColor" (ngModelChange)="patch({ primaryColor: $event })" /></div>
+            <div><label class="wp-label" for="id-c2">Second colour</label><input id="id-c2" type="color" class="h-11 w-full cursor-pointer rounded-xl border border-slate-200 bg-white p-1" [ngModel]="f.accentColor" (ngModelChange)="patch({ accentColor: $event })" /></div>
+            <div><label class="wp-label" for="id-t1">Staff card title</label><input id="id-t1" class="wp-input" maxlength="30" [ngModel]="f.staffCardTitle" (ngModelChange)="patch({ staffCardTitle: $event })" /></div>
+            <div><label class="wp-label" for="id-t2">Client card title</label><input id="id-t2" class="wp-input" maxlength="30" [ngModel]="f.clientCardTitle" (ngModelChange)="patch({ clientCardTitle: $event })" /></div>
+            <div><label class="wp-label" for="id-p1">Staff ID prefix</label><input id="id-p1" class="wp-input uppercase" maxlength="6" [ngModel]="f.staffIdPrefix" (ngModelChange)="patch({ staffIdPrefix: $event })" /></div>
+            <div><label class="wp-label" for="id-p2">Client ID prefix</label><input id="id-p2" class="wp-input uppercase" maxlength="6" [ngModel]="f.clientIdPrefix" (ngModelChange)="patch({ clientIdPrefix: $event })" /></div>
+          </div>
+          <p class="text-xs text-slate-400">New prefixes are used for new people; existing ID numbers never change. The agency logo is the one in Company Profile.</p>
+          <div>
+            <p class="wp-label">Shown on the card</p>
+            <div class="grid grid-cols-2 gap-2">
+              @for (c of cardFields; track c.key) {
+                <label class="flex cursor-pointer items-center gap-2 text-sm text-slate-700"><input type="checkbox" class="h-4 w-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500" [ngModel]="f[c.key]" (ngModelChange)="setBool(c.key, $event)" />{{ c.label }}</label>
+              }
+            </div>
+          </div>
+          @if (f.printBack) {
+            <div>
+              <label class="wp-label" for="id-bt">Text on the back</label>
+              <textarea id="id-bt" rows="3" maxlength="300" class="wp-input" placeholder="Empty = the standard text (return to the agency if found)" [ngModel]="f.backText" (ngModelChange)="patch({ backText: $event })"></textarea>
+            </div>
+          }
+        </div>
+        @if (preview(); as p) {
+          <div class="space-y-3 lg:sticky lg:top-4 lg:self-start">
+            <div class="flex items-center justify-between">
+              <p class="text-sm font-semibold text-slate-700">Preview</p>
+              <div class="inline-flex rounded-lg bg-slate-100 p-0.5 text-xs font-semibold">
+                <button type="button" class="rounded-md px-3 py-1" [class]="previewType() === 'Staff' ? 'bg-white text-brand-700 shadow-sm' : 'text-slate-500'" (click)="previewType.set('Staff')">Staff</button>
+                <button type="button" class="rounded-md px-3 py-1" [class]="previewType() === 'Client' ? 'bg-white text-brand-700 shadow-sm' : 'text-slate-500'" (click)="previewType.set('Client')">Client</button>
+              </div>
+            </div>
+            <app-id-card [card]="p" side="front" />
+            @if (f.printBack) { <app-id-card [card]="p" side="back" /> }
+          </div>
+        }
+      </div>
+
+      <!-- Validity + QR -->
+      <h4 class="mt-7 text-sm font-bold text-slate-800">Validity and QR codes</h4>
+      <div class="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <div>
+          <label class="wp-label" for="id-v1">Staff cards valid for (months)</label>
+          <input id="id-v1" type="number" min="1" max="120" class="wp-input" placeholder="No expiry" [ngModel]="f.staffValidityMonths" (ngModelChange)="patch({ staffValidityMonths: months($event) })" />
+        </div>
+        <div>
+          <label class="wp-label" for="id-v2">Client cards valid for (months)</label>
+          <input id="id-v2" type="number" min="1" max="120" class="wp-input" placeholder="No expiry" [ngModel]="f.clientValidityMonths" (ngModelChange)="patch({ clientValidityMonths: months($event) })" />
+        </div>
+        <div>
+          <label class="wp-label" for="id-qr">Who can create a new QR code</label>
+          <select id="id-qr" class="wp-input" [ngModel]="f.qrRegeneratePolicy" (ngModelChange)="patch({ qrRegeneratePolicy: $event })">
+            <option value="Makers">Everyone who can make cards</option>
+            <option value="Admins">Admins and Super Admins</option>
+            <option value="SuperAdmin">Super Admins only</option>
+          </select>
+        </div>
+      </div>
+      <p class="mt-1 text-xs text-slate-400">Empty = the card never expires. Changes apply to new cards.</p>
+      <label class="mt-3 flex cursor-pointer items-center justify-between gap-4 rounded-xl border border-slate-200 px-4 py-3 hover:bg-slate-50">
+        <span><span class="block text-sm font-semibold text-slate-800">Switch the card off with the person</span><span class="text-xs text-slate-500">When a staff member or client is made inactive, their card stops working until they are active again.</span></span>
+        <input type="checkbox" class="h-5 w-5 shrink-0 rounded border-slate-300 text-brand-600 focus:ring-brand-500" [ngModel]="f.invalidateInactiveHolders" (ngModelChange)="patch({ invalidateInactiveHolders: $event })" />
+      </label>
+      <label class="mt-3 flex cursor-pointer items-center justify-between gap-4 rounded-xl border border-slate-200 px-4 py-3 hover:bg-slate-50">
+        <span><span class="block text-sm font-semibold text-slate-800">Staff can open their own card</span><span class="text-xs text-slate-500">Shows "My ID card" on the web and in the mobile app.</span></span>
+        <input type="checkbox" class="h-5 w-5 shrink-0 rounded border-slate-300 text-brand-600 focus:ring-brand-500" [ngModel]="f.staffCanViewOwn" (ngModelChange)="patch({ staffCanViewOwn: $event })" />
+      </label>
+
+      <!-- Public -->
+      <h4 class="mt-7 text-sm font-bold text-slate-800">What anyone sees after scanning</h4>
+      <p class="mt-1 text-xs text-slate-500">No sign-in is needed to scan a card. Contact details, addresses, dates of birth and care information are never shown.</p>
+      <div class="mt-3 grid gap-4 sm:grid-cols-2">
+        <div class="space-y-3 rounded-xl border border-slate-200 p-4">
+          <label class="flex cursor-pointer items-center justify-between gap-3 text-sm font-semibold text-slate-800">Staff profile<input type="checkbox" class="h-5 w-5 rounded border-slate-300 text-brand-600 focus:ring-brand-500" [ngModel]="f.publicStaffEnabled" (ngModelChange)="patch({ publicStaffEnabled: $event })" /></label>
+          @if (f.publicStaffEnabled) {
+            <p class="text-xs text-slate-500">Always: name, agency, validity.</p>
+            @for (c of staffPublic; track c.key) {
+              <label class="flex cursor-pointer items-center gap-2 text-sm text-slate-700"><input type="checkbox" class="h-4 w-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500" [ngModel]="f[c.key]" (ngModelChange)="setBool(c.key, $event)" />{{ c.label }}</label>
+            }
+          } @else { <p class="text-xs text-slate-500">Off: scanning a staff card shows no details.</p> }
+        </div>
+        <div class="space-y-3 rounded-xl border border-slate-200 p-4">
+          <label class="flex cursor-pointer items-center justify-between gap-3 text-sm font-semibold text-slate-800">Client profile<input type="checkbox" class="h-5 w-5 rounded border-slate-300 text-brand-600 focus:ring-brand-500" [ngModel]="f.publicClientEnabled" (ngModelChange)="patch({ publicClientEnabled: $event })" /></label>
+          @if (f.publicClientEnabled) {
+            <div><label class="wp-label" for="id-nm">Name</label>
+              <select id="id-nm" class="wp-input !py-2" [ngModel]="f.publicClientNameMode" (ngModelChange)="patch({ publicClientNameMode: $event })">
+                <option value="Initials">Initials (M. J.)</option><option value="FirstLastInitial">First name and initial (Mary J.)</option><option value="Full">Full name</option>
+              </select></div>
+            <div><label class="wp-label" for="id-cm">Client ID</label>
+              <select id="id-cm" class="wp-input !py-2" [ngModel]="f.publicClientCodeMode" (ngModelChange)="patch({ publicClientCodeMode: $event })">
+                <option value="Masked">Last 4 digits only</option><option value="Full">Full ID</option>
+              </select></div>
+            <label class="flex cursor-pointer items-center gap-2 text-sm text-slate-700"><input type="checkbox" class="h-4 w-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500" [ngModel]="f.publicClientPhoto" (ngModelChange)="patch({ publicClientPhoto: $event })" />Photo (only with the client's permission)</label>
+          } @else { <p class="text-xs text-slate-500">Off: scanning a client card shows no details.</p> }
+        </div>
+      </div>
+    </fieldset>
+
+    @if (errors().length || serverErrors().length) {
+      <ul class="mt-4 list-disc space-y-0.5 rounded-xl border border-red-200 bg-red-50 py-3 pl-8 pr-4 text-sm text-red-700" role="alert">
+        @for (e of errors(); track e) { <li>{{ e }}</li> }
+        @for (e of serverErrors(); track $index) { <li>{{ e }}</li> }
+      </ul>
+    }
+    <div class="mt-6 flex flex-wrap items-center justify-between gap-3">
+      <p class="text-xs text-slate-400">@if (settings()?.updatedOn) { Last changed {{ utc(settings()!.updatedOn) | date: 'medium' }} }</p>
+      @if (canEdit()) {
+        <div class="flex gap-2">
+          @if (dirty()) { <button type="button" class="wp-btn-ghost" (click)="reset()" [disabled]="saving()">Discard</button> }
+          <button type="button" class="wp-btn-primary" (click)="save()" [disabled]="saving() || !dirty() || errors().length > 0">{{ saving() ? 'Saving…' : 'Save ID card settings' }}</button>
+        </div>
+      }
+    </div>
+  }
+</div>

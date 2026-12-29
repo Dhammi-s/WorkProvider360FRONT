@@ -1,0 +1,101 @@
+<!-- WorkProvider360 - Multi-tenant SaaS platform. Digital ID cards (ADR-0013). -->
+<div class="fixed inset-0 z-[60] flex items-end justify-center sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label="ID card">
+  <div class="fixed inset-0 bg-slate-900/50" (click)="closed.emit()"></div>
+  <div class="relative z-10 flex max-h-[94vh] w-full max-w-3xl flex-col rounded-t-2xl bg-white shadow-2xl sm:rounded-2xl">
+    <div class="flex items-center justify-between gap-4 border-b border-slate-100 px-6 py-4">
+      <div class="min-w-0">
+        <h2 class="truncate text-lg font-extrabold text-slate-900">{{ card()?.holderName ?? 'ID card' }}</h2>
+        @if (card(); as c) {
+          <p class="mt-0.5 flex flex-wrap items-center gap-2 text-sm text-slate-500">
+            <span class="font-mono">{{ c.cardNumber }}</span>
+            <span class="rounded-full px-2 py-0.5 text-xs font-semibold" [class]="statusClass[c.status]">{{ c.status }}</span>
+            @if (!c.isCurrent) { <span class="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-500">Replaced by a newer card</span> }
+          </p>
+        }
+      </div>
+      <button type="button" (click)="closed.emit()" aria-label="Close" class="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-600">
+        <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>
+      </button>
+    </div>
+
+    <div class="min-h-0 flex-1 overflow-y-auto px-6 py-5">
+      @if (error()) {
+        <div class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{{ error() }} <button type="button" class="ml-2 font-semibold underline" (click)="load()">Try again</button></div>
+      } @else if (card(); as c) {
+        <div class="grid gap-4" [class.sm:grid-cols-2]="c.design.printBack" [class.max-w-sm]="!c.design.printBack">
+          <app-id-card [card]="c" side="front" />
+          @if (c.design.printBack) { <app-id-card [card]="c" side="back" /> }
+        </div>
+
+        @if (c.qrMessage) { <p class="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">{{ c.qrMessage }}</p> }
+        @if (c.status === 'Revoked') {
+          <p class="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+            Revoked @if (c.revokedOn) { {{ utc(c.revokedOn) | date: 'medium' }} } @if (c.revokedByName) { by {{ c.revokedByName }} }@if (c.revokeReason) {: {{ c.revokeReason }}}
+          </p>
+        }
+
+        <div class="mt-5 flex flex-wrap gap-2">
+          @if (usable(c) && c.qrImage) {
+            <button type="button" class="wp-btn-primary !px-4 !py-2" (click)="action.emit({ action: 'print', card: c })">Print</button>
+            <button type="button" class="wp-btn-ghost !px-4 !py-2" (click)="action.emit({ action: 'download', card: c })">Download PDF</button>
+            <button type="button" class="wp-btn-ghost !px-4 !py-2" (click)="action.emit({ action: 'sheet', card: c })" title="US Letter page with front and back side by side, to print and cut">PDF to cut</button>
+          }
+          @if (c.publicUrl) {
+            <a class="wp-btn-ghost !px-4 !py-2" [href]="c.publicUrl" target="_blank" rel="noopener noreferrer">View public profile</a>
+            <button type="button" class="wp-btn-ghost !px-4 !py-2" (click)="copyLink(c.publicUrl)">Copy link</button>
+          }
+          @if (access()?.canManage && usable(c) && !editing()) {
+            <button type="button" class="wp-btn-ghost !px-4 !py-2" (click)="edit(c)">Edit photo{{ c.holderType === 'Staff' ? ' / designation' : '' }}</button>
+          }
+          @if (access()?.canRegenerateQr && usable(c)) {
+            <button type="button" class="wp-btn-ghost !px-4 !py-2" (click)="action.emit({ action: 'regenerate', card: c })">Regenerate QR</button>
+          }
+          @if (access()?.canManage && c.isCurrent && c.status !== 'Revoked') {
+            <button type="button" class="wp-btn-ghost !px-4 !py-2 !text-red-600" (click)="action.emit({ action: 'revoke', card: c })">Revoke</button>
+          }
+          @if (access()?.canManage && c.isCurrent && c.status === 'Revoked') {
+            <button type="button" class="wp-btn-ghost !px-4 !py-2" (click)="action.emit({ action: 'reactivate', card: c })">Reactivate</button>
+          }
+        </div>
+
+        @if (editing()) {
+          <div class="mt-5 space-y-4 rounded-xl border border-slate-200 p-4">
+            @if (c.holderType === 'Staff') {
+              <div>
+                <label class="wp-label" for="det-des">Designation</label>
+                <input id="det-des" class="wp-input !py-2.5" maxlength="100" [ngModel]="designation()" (ngModelChange)="designation.set($event)" />
+                <p class="mt-1 text-xs text-slate-400">Empty = the person's role.</p>
+              </div>
+            }
+            <div>
+              <p class="wp-label">Card photo</p>
+              @if (!resetPhoto()) { <app-card-photo-picker (photo)="photo.set($event)" /> }
+              <label class="mt-2 flex items-center gap-2 text-sm text-slate-600">
+                <input type="checkbox" class="h-4 w-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500" [ngModel]="resetPhoto()" (ngModelChange)="resetPhoto.set($event); photo.set(null)" />
+                Use the profile photo
+              </label>
+            </div>
+            <div class="flex justify-end gap-2">
+              <button type="button" class="wp-btn-ghost !px-4 !py-2" (click)="editing.set(false)" [disabled]="saving()">Cancel</button>
+              <button type="button" class="wp-btn-primary !px-4 !py-2" (click)="save(c)" [disabled]="saving()">{{ saving() ? 'Saving…' : 'Save' }}</button>
+            </div>
+          </div>
+        }
+
+        <h3 class="mt-7 text-sm font-bold text-slate-800">History</h3>
+        @if (events().length) {
+          <ul class="mt-2 divide-y divide-slate-100 rounded-xl border border-slate-100 text-sm">
+            @for (e of events(); track $index) {
+              <li class="flex flex-wrap items-baseline justify-between gap-x-4 px-4 py-2.5">
+                <span class="text-slate-700"><b class="font-semibold">{{ eventLabel(e.eventType) }}</b>@if (e.detail) { <span class="text-slate-500"> — {{ e.detail }}</span> }</span>
+                <span class="text-xs text-slate-400">{{ e.actorName || 'Public' }} · {{ utc(e.createdOn) | date: 'medium' }}</span>
+              </li>
+            }
+          </ul>
+        } @else { <p class="mt-2 text-sm text-slate-400">No history yet.</p> }
+      } @else {
+        <p class="py-16 text-center text-sm text-slate-400">Loading…</p>
+      }
+    </div>
+  </div>
+</div>

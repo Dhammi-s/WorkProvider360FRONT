@@ -81,6 +81,12 @@ export const routes: Routes = [
     title: 'Payment · WorkProvider360',
   },
   {
+    // Public: the page behind the QR code of an ID card (ADR-0013); no sign-in needed.
+    path: 'public-profile/:token',
+    loadComponent: () => import('./features/public-profile/public-profile').then((m) => m.PublicProfilePage),
+    title: 'ID card check · WorkProvider360',
+  },
+  {
     path: 'setup',
     loadComponent: () => import('./features/auth/setup/setup').then((m) => m.Setup),
     title: 'Workspace setup · WorkProvider360',
@@ -260,6 +266,37 @@ export const routes: Routes = [
           import('./features/dashboard/smart-scheduler/smart-scheduler').then((m) => m.SmartScheduler),
         title: 'Smart Scheduler · WorkProvider360',
       },
+      // Digital ID cards (ADR-0013)
+      { path: 'digital-ids', pathMatch: 'full', redirectTo: 'digital-ids/staff' },
+      {
+        path: 'digital-ids/staff',
+        canActivate: [roleGuard],
+        data: { roles: ['SuperAdmin', 'Admin', 'Manager'], holderType: 'Staff' },
+        loadComponent: () => import('./features/dashboard/digital-ids/digital-ids').then((m) => m.DigitalIds),
+        title: 'Staff ID cards · WorkProvider360',
+      },
+      {
+        path: 'digital-ids/clients',
+        canActivate: [roleGuard],
+        data: { roles: ['SuperAdmin', 'Admin', 'Manager'], holderType: 'Client' },
+        loadComponent: () => import('./features/dashboard/digital-ids/digital-ids').then((m) => m.DigitalIds),
+        title: 'Client ID cards · WorkProvider360',
+      },
+      {
+        path: 'digital-ids/scan',
+        canActivate: [roleGuard],
+        data: { roles: ['SuperAdmin', 'Admin', 'Manager', 'User'] },
+        loadComponent: () => import('./features/dashboard/digital-ids/qr-scanner').then((m) => m.QrScanner),
+        title: 'QR scanner · WorkProvider360',
+      },
+      {
+        path: 'digital-ids/mine',
+        canActivate: [roleGuard],
+        data: { roles: ['SuperAdmin', 'Admin', 'Manager', 'User'] },
+        loadComponent: () => import('./features/dashboard/digital-ids/my-id-card').then((m) => m.MyIdCard),
+        title: 'My ID card · WorkProvider360',
+      },
+      { path: 'digital-ids/settings', pathMatch: 'full', redirectTo: '/dashboard/settings?tab=digital-ids' },
       {
         path: 'visit-exceptions',
         canActivate: [roleGuard],
