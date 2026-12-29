@@ -40,11 +40,13 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
     : req.url.includes('/training-auth/login')
       ? null
       : storage.accessToken;
-  if (token) {
+  // The public QR check is anonymous and may name another agency (the one on the scanned card).
+  const isPublicProfile = req.url.includes('/public-profile/');
+  if (token && !isPublicProfile) {
     headers['Authorization'] = `Bearer ${token}`;
   }
   const tenantDomain = environment.tenantDomain || window.location.hostname;
-  if (tenantDomain) {
+  if (tenantDomain && !(isPublicProfile && req.headers.has('X-Tenant-Domain'))) {
     headers['X-Tenant-Domain'] = tenantDomain;
   }
 

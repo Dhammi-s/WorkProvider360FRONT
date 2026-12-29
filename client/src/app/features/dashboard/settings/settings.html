@@ -310,6 +310,11 @@
           <app-smart-scheduler-settings />
         }
 
+        <!-- ===================== ID Cards ===================== -->
+        @if (activeTab() === 'digital-ids' && showDigitalIds()) {
+          <app-digital-id-settings />
+        }
+
         <!-- ===================== Meetings ===================== -->
         @if (activeTab() === 'meetings') {
           <div class="wp-card">

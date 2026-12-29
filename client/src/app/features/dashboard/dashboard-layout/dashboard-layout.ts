@@ -31,6 +31,7 @@ import { BillingService } from '../../../core/services/billing.service';
 import { MessageService } from '../../../core/services/message.service';
 import { SafetyService } from '../../../core/services/safety.service';
 import { SmartSchedulerService } from '../../../core/services/smart-scheduler.service';
+import { DigitalIdService } from '../../../core/services/digital-id.service';
 import { MonitoringAuthService } from '../../monitoring/auth/monitoring-auth.service';
 
 interface NavItem {
@@ -57,6 +58,8 @@ interface NavItem {
   safety?: boolean;
   /** AI Smart Scheduler (ADR-0012): entitled, switched on and the role can view. */
   smartScheduler?: boolean;
+  /** Digital ID cards (ADR-0013): 'view' see cards, 'settings' change settings, 'own' open the own card. */
+  digitalIds?: 'view' | 'settings' | 'own';
   /** Highlight only on an exact URL match (a section's landing page whose siblings live below it). */
   exact?: boolean;
   /** A group: shown as one sidebar row whose pages open in a hover flyout
@@ -93,6 +96,7 @@ export class DashboardLayout {
   private readonly messageService = inject(MessageService);
   private readonly safetyService = inject(SafetyService);
   private readonly smartSchedulerService = inject(SmartSchedulerService);
+  private readonly digitalIdService = inject(DigitalIdService);
   /** Separate Development Monitoring session (never mixed with the main-app auth). */
   private readonly monitoringAuth = inject(MonitoringAuthService);
 
@@ -169,6 +173,7 @@ export class DashboardLayout {
       this.safetyService.loadAccess().subscribe();
       this.smartSchedulerService.loadAccess().subscribe();
     }
+    this.digitalIdService.loadAccess().subscribe(); // every staff role: own card
     // Message access (send / view / recent failures) for every staff role; force a fresh read per sign-in.
     this.messageService.loadAccess(true).subscribe();
     this.users.getMe().subscribe({
@@ -233,6 +238,16 @@ export class DashboardLayout {
       ],
     },
     {
+      label: 'Digital ID Cards', hint: 'Staff and client ID cards with QR codes', icon: 'M4 5h16a1 1 0 011 1v12a1 1 0 01-1 1H4a1 1 0 01-1-1V6a1 1 0 011-1zM8 13a2 2 0 100-4 2 2 0 000 4zM5.5 16.5a2.5 2.5 0 015 0M14 10h4M14 14h4',
+      children: [
+        { label: 'Staff ID Cards', hint: 'Make, print and revoke staff ID cards', path: '/dashboard/digital-ids/staff', icon: 'M4 5h16a1 1 0 011 1v12a1 1 0 01-1 1H4a1 1 0 01-1-1V6a1 1 0 011-1zM8 13a2 2 0 100-4 2 2 0 000 4zM5.5 16.5a2.5 2.5 0 015 0M14 10h4M14 14h4', roles: ['SuperAdmin', 'Admin', 'Manager'], digitalIds: 'view' },
+        { label: 'Client ID Cards', hint: 'Make, print and revoke client ID cards', path: '/dashboard/digital-ids/clients', icon: 'M4.3 12.7a4.5 4.5 0 016.4-6.4L12 7.6l1.3-1.3a4.5 4.5 0 116.4 6.4L12 20.3l-7.7-7.6z', roles: ['SuperAdmin', 'Admin', 'Manager'], digitalIds: 'view' },
+        { label: 'QR Scanner', hint: 'Check an ID card with the camera', path: '/dashboard/digital-ids/scan', icon: 'M4 8V5a1 1 0 011-1h3M16 4h3a1 1 0 011 1v3M20 16v3a1 1 0 01-1 1h-3M8 20H5a1 1 0 01-1-1v-3M8 8h3v3H8zM13 8h3v3h-3zM8 13h3v3H8zM13 13h1.5v1.5M16 16h.01', roles: ['SuperAdmin', 'Admin', 'Manager', 'User'] },
+        { label: 'My ID Card', hint: 'Your own digital ID card', path: '/dashboard/digital-ids/mine', icon: 'M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z', roles: ['SuperAdmin', 'Admin', 'Manager', 'User'], digitalIds: 'own' },
+        { label: 'ID Card Settings', hint: 'Access, design, validity and public details', path: '/dashboard/digital-ids/settings', icon: 'M4 6h10M18 6h2M4 12h2M10 12h10M4 18h10M18 18h2M16 4v4M8 10v4M16 16v4', roles: ['SuperAdmin', 'Admin'], digitalIds: 'settings' },
+      ],
+    },
+    {
       label: 'Safety', hint: 'Public alerts and reports near visits in progress', icon: 'M12 3l8 3v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6l8-3zM12 8v4m0 4h.01',
       children: [
         { label: 'Dashboard', hint: 'Monitored visits, open alerts and source status', path: '/dashboard/safety', icon: 'M4 5a1 1 0 011-1h4a1 1 0 011 1v5a1 1 0 01-1 1H5a1 1 0 01-1-1V5zm10 0a1 1 0 011-1h4a1 1 0 011 1v2a1 1 0 01-1 1h-4a1 1 0 01-1-1V5zM4 15a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1H5a1 1 0 01-1-1v-4zm10-3a1 1 0 011-1h4a1 1 0 011 1v7a1 1 0 01-1 1h-4a1 1 0 01-1-1v-7z', roles: ['SuperAdmin', 'Admin', 'Manager'], safety: true, exact: true },
@@ -292,6 +307,8 @@ export class DashboardLayout {
     const messagesOk = this.messagesCanView();
     const safetyOk = this.safetyAllowed();
     const smartOk = this.smartSchedulerAllowed();
+    const ids = this.digitalIdService.access();
+    const idsOk = { view: !!ids?.canView, settings: !!ids?.canManageSettings, own: !!ids?.canViewOwn };
     const visible = (item: NavItem) =>
       (!item.roles || (role && item.roles.includes(role))) &&
       (!item.analysis || analysisOk) &&
@@ -300,6 +317,7 @@ export class DashboardLayout {
       (!item.messages || messagesOk) &&
       (!item.safety || safetyOk) &&
       (!item.smartScheduler || smartOk) &&
+      (!item.digitalIds || idsOk[item.digitalIds]) &&
       (!item.monitoring || monitoringOk) &&
       (!item.training || trainingOk);
 

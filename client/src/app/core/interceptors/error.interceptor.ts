@@ -37,10 +37,14 @@ export const errorInterceptor: HttpInterceptorFn = (req, next) => {
   const trainingSession = inject(TrainingSessionService);
   const tenantStatus = inject(TenantStatusService);
 
+  // A scanned ID card may belong to another agency: its maintenance mode is not ours.
+  const isScan = req.url.includes('/public-profile/') && !window.location.pathname.startsWith('/public-profile/');
+
   // Maintenance mode / domain not linked to an agency: switch the whole app to
   // the matching full-screen page instead of showing a small error.
   const response$ = next(req).pipe(
     catchError((error: unknown) => {
+      if (isScan) return throwError(() => error);
       if (TenantStatusService.isMaintenance(error)) tenantStatus.markMaintenance();
       else if (TenantStatusService.isTenantNotResolved(error)) tenantStatus.markNotConnected();
       return throwError(() => error);
