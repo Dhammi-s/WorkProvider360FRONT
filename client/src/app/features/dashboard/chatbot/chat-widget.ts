@@ -19,7 +19,7 @@ const EDGE = 12; // min gap to the viewport edge
 const GAP = 12; // gap between launcher and panel
 const POS_KEY = 'wp-chat-launcher-pos';
 
-/** Floating in-app assistant that answers questions about WorkProvider360. */
+/** Floating in-app assistant: explains WorkProvider360 or, when chosen, answers with live agency data. */
 @Component({
   selector: 'app-chat-widget',
   templateUrl: './chat-widget.html',
@@ -39,12 +39,24 @@ export class ChatWidget {
   readonly error = signal('');
   readonly messages = signal<ChatTurn[]>([this.greeting]);
 
-  readonly suggestions = [
-    'How do I clock in and out?',
-    'How do I create a meeting?',
-    'How do I run an AI analysis?',
-    'How do applications get approved?',
-  ];
+  /** The choice is only shown when the API allows live data for this user. */
+  readonly canUseLiveData = signal(false);
+  readonly liveData = signal(false);
+
+  readonly suggestions = computed(() =>
+    this.liveData()
+      ? [
+          'Which shifts have no caregiver in the next 7 days?',
+          'Who missed a clock-in yesterday?',
+          'Show my visits for this week.',
+        ]
+      : [
+          'How do I clock in and out?',
+          'How do I create a meeting?',
+          'How do I run an AI analysis?',
+          'How do applications get approved?',
+        ],
+  );
 
   private loaded = false;
 
@@ -214,6 +226,10 @@ export class ChatWidget {
 
   private loadHistory(): void {
     this.loaded = true;
+    this.chatbot.canUseLiveData().subscribe({
+      next: (can) => this.canUseLiveData.set(can),
+      error: () => {},
+    });
     this.historyLoading.set(true);
     this.chatbot.history().subscribe({
       next: (turns) => {
@@ -243,7 +259,7 @@ export class ChatWidget {
     this.sending.set(true);
     this.scrollToBottom();
 
-    this.chatbot.ask(q, history).subscribe({
+    this.chatbot.ask(q, history, this.liveData()).subscribe({
       next: (answer) => {
         this.sending.set(false);
         this.messages.update((m) => [...m, { role: 'assistant', content: answer }]);
