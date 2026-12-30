@@ -60,7 +60,7 @@
 
       @if (messages().length <= 1) {
         <div class="space-y-2 pt-2">
-          @for (s of suggestions; track s) {
+          @for (s of suggestions(); track s) {
             <button type="button" (click)="ask(s)" class="block w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-left text-xs font-medium text-slate-600 hover:border-brand-200 hover:text-brand-700">{{ s }}</button>
           }
         </div>
@@ -81,6 +81,20 @@
 
     <!-- Input -->
     <div class="border-t border-slate-100 bg-white p-3">
+      @if (canUseLiveData()) {
+        <div class="mb-2 grid grid-cols-2 gap-1 rounded-lg bg-slate-100 p-1 text-xs font-semibold" role="group" aria-label="What to ask about">
+          @for (mode of [{ live: false, label: 'App help' }, { live: true, label: 'Live data' }]; track mode.live) {
+            <button
+              type="button"
+              (click)="liveData.set(mode.live)"
+              [disabled]="sending()"
+              [attr.aria-pressed]="liveData() === mode.live"
+              class="rounded-md px-2 py-1.5 transition"
+              [class]="liveData() === mode.live ? 'bg-white text-brand-700 shadow-sm' : 'text-slate-500 hover:text-slate-700'"
+            >{{ mode.label }}</button>
+          }
+        </div>
+      }
       <div class="flex items-end gap-2">
         <textarea
           rows="1"
@@ -93,7 +107,11 @@
           <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z" /></svg>
         </button>
       </div>
-      <p class="mt-1.5 text-center text-[10px] text-slate-300">Answers cover WorkProvider360 features only.</p>
+      @if (liveData()) {
+        <p class="mt-1.5 text-center text-[10px] text-slate-500">Uses the agency data you can see and sends it to an AI service (Groq). Answers can be wrong.</p>
+      } @else {
+        <p class="mt-1.5 text-center text-[10px] text-slate-300">Answers cover WorkProvider360 features only.</p>
+      }
     </div>
   </div>
 }

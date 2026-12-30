@@ -33,10 +33,18 @@ export class ChatbotService {
   private readonly http = inject(HttpClient);
   private readonly baseUrl = `${environment.apiBaseUrl}/chatbot`;
 
-  ask(question: string, history: ChatTurn[]): Observable<string> {
+  /** `liveData`: answer with the agency data the user may see, instead of explaining the app. */
+  ask(question: string, history: ChatTurn[], liveData = false): Observable<string> {
     return this.http
-      .post<ApiResponse<ChatReply>>(`${this.baseUrl}/ask`, { question, history })
+      .post<ApiResponse<ChatReply>>(`${this.baseUrl}/ask`, { question, history, liveData })
       .pipe(map((res) => res.data?.answer ?? 'Sorry, I could not answer that.'));
+  }
+
+  /** True when the signed-in user may choose answers with live data. */
+  canUseLiveData(): Observable<boolean> {
+    return this.http
+      .get<ApiResponse<{ liveData: boolean }>>(`${this.baseUrl}/options`)
+      .pipe(map((res) => res.data?.liveData ?? false));
   }
 
   /** The signed-in user's saved chat history (oldest first). */
