@@ -26,6 +26,7 @@ import { ClientPayer, ResolvedRates, isPayerInEffect, rankLabel } from '../../..
 import { ClientPayerService } from '../../../../core/services/ClientPayerService';
 import { ClientCompatibilityTab } from '../client-compatibility/client-compatibility';
 import { ClientPayers } from '../client-payers/client-payers';
+import { ClientCarePlans } from '../../care-plans/client-care-plans';
 
 type Section = 'main' | 'schedule' | 'carelog' | 'payers' | 'billing' | 'compatibility';
 
@@ -43,7 +44,7 @@ function rateText(value: number | null | undefined): string {
 /** Full-page client profile: Main details, Schedule, Care Logs, Payers and Billing & Invoice. */
 @Component({
   selector: 'app-client-profile',
-  imports: [DatePipe, DecimalPipe, FormsModule, RouterLink, Alert, VisitCalendar, ScheduleEditor, CareLog, ClientBilling, ConfirmDialog, ClientPayers, ClientCompatibilityTab],
+  imports: [DatePipe, DecimalPipe, FormsModule, RouterLink, Alert, VisitCalendar, ScheduleEditor, CareLog, ClientBilling, ConfirmDialog, ClientPayers, ClientCompatibilityTab, ClientCarePlans],
   templateUrl: './client-profile.html',
 })
 export class ClientProfile {

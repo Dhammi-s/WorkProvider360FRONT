@@ -105,6 +105,7 @@ function normalise(error: unknown): Error {
       status: error.status,
       apiMessage: (body as { message?: string } | null)?.message ?? null,
       apiErrors: Array.isArray(errors) ? errors.filter((e): e is string => typeof e === 'string') : [],
+      apiBlob: error.error instanceof Blob ? error.error : undefined,
     });
   }
   return result;

@@ -47,6 +47,7 @@ import { ToastService } from '../../../core/services/toast.service';
 import { CaregiverSuggestions } from '../../../shared/ui/caregiver-suggestions/caregiver-suggestions';
 import { SmartSchedulerService } from '../../../core/services/smart-scheduler.service';
 import { SmartRescueDialog } from '../smart-scheduler/smart-rescue-dialog';
+import { VisitTasks } from '../care-plans/visit-tasks';
 
 type RepeatMode = 'None' | SeriesPattern;
 
@@ -132,7 +133,7 @@ const HOUR_PX = 56;
 
 @Component({
   selector: 'app-scheduler',
-  imports: [FormsModule, DatePipe, DecimalPipe, Alert, SignaturePad, CareLog, StarRating, CaregiverSuggestions, SmartRescueDialog],
+  imports: [FormsModule, DatePipe, DecimalPipe, Alert, SignaturePad, CareLog, StarRating, CaregiverSuggestions, SmartRescueDialog, VisitTasks],
   templateUrl: './scheduler.html',
 })
 export class Scheduler {

@@ -64,6 +64,9 @@
             }
           </div>
 
+          <!-- Care plans (ADR-0016); shows nothing without access -->
+          <app-client-care-plans [clientId]="clientId" />
+
           <!-- Portal access -->
           <div class="wp-card mt-4">
             <h2 class="text-lg font-bold text-slate-900">Portal access</h2>

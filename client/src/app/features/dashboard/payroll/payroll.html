@@ -1,0 +1,176 @@
+<!-- WorkProvider360 - Multi-tenant SaaS platform. Care operations (ADR-0016). -->
+<section>
+  <div>
+    <h1 class="text-2xl font-extrabold tracking-tight text-slate-900">Payroll</h1>
+    <p class="mt-1 text-sm text-slate-500">Hours, pay and approved mileage per person. Download a CSV file and import it in your payroll program.</p>
+  </div>
+
+  <app-alert type="error" [message]="error()" />
+
+  <div class="wp-card mt-6 !p-4 sm:!p-6">
+    <div class="flex flex-wrap gap-2" role="group" aria-label="Quick periods">
+      @for (q of quick; track q.id) { <button type="button" class="wp-btn-ghost !px-3 !py-1.5 text-xs" (click)="pick(q.id)">{{ q.label }}</button> }
+    </div>
+    <div class="mt-4 flex flex-wrap items-end gap-3">
+      <div>
+        <label class="wp-label" for="pr-fr">First day</label>
+        <input id="pr-fr" type="date" class="wp-input !py-2" [ngModel]="from()" (ngModelChange)="from.set($event ?? ''); load()" />
+      </div>
+      <div>
+        <label class="wp-label" for="pr-to">Last day</label>
+        <input id="pr-to" type="date" class="wp-input !py-2" [min]="from()" [ngModel]="to()" (ngModelChange)="to.set($event ?? ''); load()" />
+      </div>
+      @if (offices().length > 1) {
+        <div>
+          <label class="wp-label" for="pr-of">Office</label>
+          <select id="pr-of" class="wp-input !w-auto !py-2" [ngModel]="officeId()" (ngModelChange)="officeId.set($event); load()">
+            <option value="">All offices</option>
+            @for (o of offices(); track o.officeId) { <option [value]="o.officeId">{{ o.officeName }}</option> }
+          </select>
+        </div>
+      }
+      <label class="flex items-center gap-2 pb-2.5 text-sm text-slate-600">
+        <input type="checkbox" class="h-4 w-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500" [ngModel]="approvedOnly()" (ngModelChange)="approvedOnly.set($event); load()" />
+        Approved visits only
+      </label>
+    </div>
+    @if (problem()) { <p class="mt-3 text-sm text-red-600" role="alert">{{ problem() }}</p> }
+  </div>
+
+  @if (preview()?.warnings?.length) {
+    <div class="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800" role="status">
+      <p class="font-semibold">Check before you export</p>
+      <ul class="mt-1 list-disc space-y-0.5 pl-5">@for (w of preview()!.warnings; track $index) { <li>{{ w }}</li> }</ul>
+    </div>
+  }
+
+  <div class="wp-card mt-4 overflow-hidden !p-0">
+    @if (loading() && !preview()) {
+      <div class="py-16 text-center text-sm text-slate-400" role="status">Loading…</div>
+    } @else if (preview(); as p) {
+      @if (!p.rows.length) {
+        <div class="px-6 py-16 text-center text-sm text-slate-500">{{ p.approvedOnly ? 'No approved visits or trips in this period.' : 'No visits or trips in this period.' }}</div>
+      } @else {
+        <div class="overflow-x-auto" [class.opacity-60]="loading()">
+          <table class="min-w-full divide-y divide-slate-100 text-sm">
+            <thead class="bg-slate-50 text-left text-xs font-semibold uppercase tracking-wide text-slate-400">
+              <tr>
+                <th class="px-4 py-3 sm:pl-6">Person</th>
+                <th class="px-4 py-3">Payroll ID</th>
+                <th class="px-4 py-3 text-right">Visits</th>
+                <th class="px-4 py-3 text-right">Regular hours</th>
+                <th class="px-4 py-3 text-right">Overtime hours</th>
+                <th class="px-4 py-3 text-right">Total hours</th>
+                <th class="px-4 py-3 text-right">Regular pay</th>
+                <th class="px-4 py-3 text-right">Overtime pay</th>
+                <th class="px-4 py-3 text-right">Mileage</th>
+                <th class="px-4 py-3 text-right sm:pr-6">Total pay</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+              @for (r of p.rows; track r.userId) {
+                <tr class="align-top hover:bg-slate-50">
+                  <td class="min-w-[10rem] px-4 py-3 font-semibold text-slate-800 sm:pl-6">{{ r.userName }}<span class="block text-xs font-normal text-slate-400">{{ r.officeName || r.email }}</span></td>
+                  <td class="min-w-[9rem] px-4 py-3">
+                    @if (editing() === r.userId) {
+                      <form class="space-y-1.5" (ngSubmit)="saveId(r)">
+                        <input name="pid" class="wp-input !px-2 !py-1.5" maxlength="50" [attr.aria-label]="'Payroll ID of ' + r.userName" [ngModel]="payrollId()" (ngModelChange)="payrollId.set($event)" />
+                        <div class="flex gap-1.5 text-xs font-semibold">
+                          <button type="submit" class="px-1 py-1 text-brand-700 hover:underline disabled:opacity-50" [disabled]="savingId()">Save</button>
+                          <button type="button" class="px-1 py-1 text-slate-500 hover:underline" (click)="editing.set(null)">Cancel</button>
+                        </div>
+                        @if (idError()) { <p class="text-xs text-red-600" role="alert">{{ idError() }}</p> }
+                      </form>
+                    } @else {
+                      <span [class]="r.payrollId ? 'text-slate-700' : 'text-slate-400'">{{ r.payrollId || 'Not set' }}</span>
+                      @if (canWrite()) { <button type="button" class="ml-1 px-1 py-1 text-xs font-semibold text-brand-700 hover:underline" (click)="editId(r)" [attr.aria-label]="'Change the payroll ID of ' + r.userName">{{ r.payrollId ? 'Change' : 'Add' }}</button> }
+                    }
+                  </td>
+                  <td class="px-4 py-3 text-right text-slate-600">{{ r.visits }}</td>
+                  <td class="px-4 py-3 text-right text-slate-600">{{ r.regularHours | number: '1.2-2' }}</td>
+                  <td class="px-4 py-3 text-right text-slate-600">{{ r.overtimeHours | number: '1.2-2' }}</td>
+                  <td class="px-4 py-3 text-right text-slate-600">{{ r.totalHours | number: '1.2-2' }}</td>
+                  <td class="px-4 py-3 text-right text-slate-600">{{ r.regularPay | currency: 'USD' }}</td>
+                  <td class="px-4 py-3 text-right text-slate-600">{{ r.overtimePay | currency: 'USD' }}</td>
+                  <td class="whitespace-nowrap px-4 py-3 text-right text-slate-600">{{ r.mileageAmount | currency: 'USD' }}<span class="block text-xs text-slate-400">{{ r.mileageDistance | number: '1.0-2' }} {{ unit(p.mileageUnit) }}</span></td>
+                  <td class="px-4 py-3 text-right font-semibold text-slate-900 sm:pr-6">{{ r.totalPay | currency: 'USD' }}</td>
+                </tr>
+              }
+            </tbody>
+            <tfoot class="border-t-2 border-slate-200 bg-slate-50 font-semibold text-slate-800">
+              <tr>
+                <td class="px-4 py-3 sm:pl-6" colspan="2">Total ({{ p.rows.length }} {{ p.rows.length === 1 ? 'person' : 'people' }})</td>
+                <td class="px-4 py-3 text-right">{{ p.totals.visits }}</td>
+                <td class="px-4 py-3 text-right">{{ p.totals.regularHours | number: '1.2-2' }}</td>
+                <td class="px-4 py-3 text-right">{{ p.totals.overtimeHours | number: '1.2-2' }}</td>
+                <td class="px-4 py-3 text-right">{{ p.totals.totalHours | number: '1.2-2' }}</td>
+                <td class="px-4 py-3 text-right">{{ p.totals.regularPay | currency: 'USD' }}</td>
+                <td class="px-4 py-3 text-right">{{ p.totals.overtimePay | currency: 'USD' }}</td>
+                <td class="whitespace-nowrap px-4 py-3 text-right">{{ p.totals.mileageAmount | currency: 'USD' }}<span class="block text-xs font-normal text-slate-500">{{ p.totals.mileageDistance | number: '1.0-2' }} {{ unit(p.mileageUnit) }}</span></td>
+                <td class="px-4 py-3 text-right sm:pr-6">{{ p.totals.totalPay | currency: 'USD' }}</td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+        @if (canWrite()) {
+          <div class="flex flex-wrap items-end gap-3 border-t border-slate-100 px-4 py-4 sm:px-6">
+            <div>
+              <label class="wp-label" for="pr-fmt">File</label>
+              <select id="pr-fmt" class="wp-input !w-auto !py-2" [ngModel]="format()" (ngModelChange)="format.set($event)">
+                <option value="Summary">Summary: one line per person</option>
+                <option value="Detail">Detail: single visits and trips</option>
+              </select>
+            </div>
+            <button type="button" class="wp-btn-primary !px-4 !py-2.5" [disabled]="exporting() || loading()" (click)="export()">{{ exporting() ? 'Making the file…' : 'Download CSV' }}</button>
+          </div>
+        }
+      }
+    } @else {
+      <div class="px-6 py-16 text-center text-sm text-slate-500">@if (error()) { The payroll could not be loaded. <button type="button" class="wp-link" (click)="load()">Try again</button> } @else { Choose a period of up to 92 days. }</div>
+    }
+  </div>
+
+  <ul class="mt-3 list-disc space-y-0.5 pl-5 text-xs text-slate-500">
+    <li>Overtime is the time worked beyond the planned length of a visit. Weekly overtime (more than 40 hours) is not calculated.</li>
+    <li>The file is a plain CSV. It is not a certified connection to a payroll company: match the columns when you import it, and check the amounts.</li>
+    <li>An export does not lock anything. Visits and trips can still change afterwards.</li>
+  </ul>
+
+  <h2 class="mt-8 text-lg font-bold text-slate-900">Last exports</h2>
+  <div class="wp-card mt-3 overflow-hidden !p-0">
+    @if (exportsError()) {
+      <div class="px-6 py-10 text-center text-sm text-slate-500">{{ exportsError() }} <button type="button" class="wp-link" (click)="loadExports()">Try again</button></div>
+    } @else if (!exports().length) {
+      <div class="px-6 py-10 text-center text-sm text-slate-500">No exports yet.</div>
+    } @else {
+      <div class="max-h-96 overflow-auto">
+        <table class="min-w-full divide-y divide-slate-100 text-sm">
+          <thead class="bg-slate-50 text-left text-xs font-semibold uppercase tracking-wide text-slate-400">
+            <tr>
+              <th class="px-4 py-3 sm:pl-6">Made</th>
+              <th class="px-4 py-3">Period</th>
+              <th class="px-4 py-3">File</th>
+              <th class="px-4 py-3">Office</th>
+              <th class="px-4 py-3 text-right">People</th>
+              <th class="px-4 py-3 text-right">Hours</th>
+              <th class="px-4 py-3 text-right sm:pr-6">Total pay</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            @for (e of exports(); track e.exportId) {
+              <tr>
+                <td class="whitespace-nowrap px-4 py-3 text-slate-600 sm:pl-6">{{ utc(e.createdOn) | date: 'medium' }}@if (e.createdByName) { <span class="block text-xs text-slate-400">{{ e.createdByName }}</span> }</td>
+                <td class="whitespace-nowrap px-4 py-3 text-slate-600">{{ e.fromDate | date: 'mediumDate' }} – {{ e.toDate | date: 'mediumDate' }}</td>
+                <td class="whitespace-nowrap px-4 py-3 text-slate-600">{{ e.format }}<span class="block text-xs text-slate-400">{{ e.approvedOnly ? 'Approved visits only' : 'All visits' }}</span></td>
+                <td class="px-4 py-3 text-slate-600">{{ e.officeName || 'All offices' }}</td>
+                <td class="px-4 py-3 text-right text-slate-600">{{ e.people }}</td>
+                <td class="px-4 py-3 text-right text-slate-600">{{ e.totalHours | number: '1.2-2' }}</td>
+                <td class="px-4 py-3 text-right font-semibold text-slate-800 sm:pr-6">{{ e.totalPay | currency: 'USD' }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </div>
+</section>

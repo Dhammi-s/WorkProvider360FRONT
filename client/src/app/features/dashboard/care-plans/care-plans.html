@@ -1,0 +1,82 @@
+<!-- WorkProvider360 - Multi-tenant SaaS platform. Care operations (ADR-0016). -->
+<section>
+  <div class="flex flex-wrap items-start justify-between gap-4">
+    <div>
+      <h1 class="text-2xl font-extrabold tracking-tight text-slate-900">Care plans</h1>
+      <p class="mt-1 text-sm text-slate-500">What the caregiver does in each visit of a client. The tasks show in the visit on the days you choose.</p>
+    </div>
+    @if (canWrite()) { <a routerLink="/dashboard/care-plans/new" class="wp-btn-primary !px-4 !py-2.5">New care plan</a> }
+  </div>
+
+  <app-alert type="error" [message]="error()" />
+
+  <div class="wp-card mt-6 overflow-hidden !p-0">
+    <div class="flex flex-wrap items-end gap-3 border-b border-slate-100 px-4 py-4 sm:px-6">
+      <div class="w-full sm:w-64">
+        <label class="wp-label" for="cp-q">Search</label>
+        <input id="cp-q" type="search" class="wp-input !py-2" placeholder="Client or plan title" [ngModel]="search()" (ngModelChange)="onSearch($event)" />
+      </div>
+      <div>
+        <label class="wp-label" for="cp-st">Status</label>
+        <select id="cp-st" class="wp-input !w-auto !py-2" [ngModel]="status()" (ngModelChange)="status.set($event); applyFilters()">
+          <option value="Active">Active</option>
+          <option value="Archived">Archived</option>
+          <option value="">All</option>
+        </select>
+      </div>
+      @if (offices().length > 1) {
+        <div>
+          <label class="wp-label" for="cp-of">Office</label>
+          <select id="cp-of" class="wp-input !w-auto !py-2" [ngModel]="officeId()" (ngModelChange)="officeId.set($event); applyFilters()">
+            <option value="">All offices</option>
+            @for (o of offices(); track o.officeId) { <option [value]="o.officeId">{{ o.officeName }}</option> }
+          </select>
+        </div>
+      }
+    </div>
+
+    @if (loading() && !items().length) {
+      <div class="py-16 text-center text-sm text-slate-400" role="status">Loading…</div>
+    } @else if (error()) {
+      <div class="px-6 py-16 text-center text-sm text-slate-500">The care plans could not be loaded. <button type="button" class="wp-link" (click)="load()">Try again</button></div>
+    } @else if (!items().length) {
+      <div class="px-6 py-16 text-center text-sm text-slate-500">{{ search().trim() || officeId() || status() !== 'Active' ? 'No care plans match the filters.' : 'No care plans yet.' }}</div>
+    } @else {
+      <div class="overflow-x-auto" [class.opacity-60]="loading()">
+        <table class="min-w-full divide-y divide-slate-100 text-sm">
+          <thead class="bg-slate-50 text-left text-xs font-semibold uppercase tracking-wide text-slate-400">
+            <tr>
+              <th class="px-4 py-3 sm:pl-6">Client</th>
+              <th class="px-4 py-3">Plan</th>
+              <th class="px-4 py-3">Dates</th>
+              <th class="px-4 py-3">Tasks</th>
+              <th class="px-4 py-3">Status</th>
+              <th class="px-4 py-3">Last change</th>
+              <th class="px-4 py-3 text-right sm:pr-6">Actions</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            @for (p of items(); track p.carePlanId) {
+              <tr class="hover:bg-slate-50">
+                <td class="min-w-[9rem] px-4 py-3 sm:pl-6">
+                  <a [routerLink]="['/dashboard/clients', p.clientId]" class="font-semibold text-slate-800 hover:text-brand-700">{{ p.clientName }}</a>
+                  @if (p.officeName) { <span class="block text-xs text-slate-400">{{ p.officeName }}</span> }
+                </td>
+                <td class="min-w-[10rem] px-4 py-3"><a [routerLink]="['/dashboard/care-plans', p.carePlanId]" class="wp-link">{{ p.title }}</a></td>
+                <td class="whitespace-nowrap px-4 py-3 text-slate-600">{{ p.startDate | date: 'mediumDate' }}<span class="block text-xs text-slate-400">{{ p.endDate ? 'to ' + (p.endDate | date: 'mediumDate') : 'No end date' }}</span></td>
+                <td class="px-4 py-3 text-slate-600">{{ p.taskCount }}</td>
+                <td class="px-4 py-3"><span class="rounded-full px-2.5 py-1 text-xs font-semibold" [class]="p.status === 'Active' ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'">{{ p.status }}</span></td>
+                <td class="whitespace-nowrap px-4 py-3 text-xs text-slate-500">{{ utc(p.updatedOn) | date: 'mediumDate' }}@if (p.updatedByName) { <span class="block text-slate-400">{{ p.updatedByName }}</span> }</td>
+                <td class="whitespace-nowrap px-4 py-3 text-right text-xs font-semibold sm:pr-6">
+                  <a [routerLink]="['/dashboard/care-plans', p.carePlanId]" class="px-1.5 py-1 text-brand-700 hover:underline" [attr.aria-label]="'View ' + p.title + ' of ' + p.clientName">View</a>
+                  @if (canWrite()) { <a [routerLink]="['/dashboard/care-plans', p.carePlanId, 'edit']" class="px-1.5 py-1 text-brand-700 hover:underline" [attr.aria-label]="'Edit ' + p.title + ' of ' + p.clientName">Edit</a> }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <app-paginator [total]="total()" [page]="page()" [pageSize]="pageSize()" (pageChange)="page.set($event); load()" (pageSizeChange)="pageSize.set($event); applyFilters()" />
+    }
+  </div>
+</section>

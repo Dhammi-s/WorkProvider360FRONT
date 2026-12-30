@@ -44,6 +44,8 @@ import { SmartSchedulerService } from '../../../core/services/smart-scheduler.se
 import { SmartSchedulerSettingsCard } from './smart-scheduler-settings/smart-scheduler-settings';
 import { DigitalIdService } from '../../../core/services/digital-id.service';
 import { DigitalIdSettingsCard } from './digital-id-settings/digital-id-settings';
+import { CareOperationsService } from '../../../core/services/care-operations.service';
+import { CareOperationsSettingsCard } from './care-operations-settings/care-operations-settings';
 
 /** Workspace settings: application form (SuperAdmin) + scheduling access & defaults. */
 interface SettingsTab {
@@ -54,7 +56,7 @@ interface SettingsTab {
 
 @Component({
   selector: 'app-settings',
-  imports: [FormsModule, RouterLink, Alert, LogoUploader, AgencyTimeZoneCard, EmailBannerUploader, SchedulingAutomationCard, CareAttributesSettings, BillingSettingsTab, MessageSettingsTab, SafetySettingsCard, SmartSchedulerSettingsCard, DigitalIdSettingsCard],
+  imports: [FormsModule, RouterLink, Alert, LogoUploader, AgencyTimeZoneCard, EmailBannerUploader, SchedulingAutomationCard, CareAttributesSettings, BillingSettingsTab, MessageSettingsTab, SafetySettingsCard, SmartSchedulerSettingsCard, DigitalIdSettingsCard, CareOperationsSettingsCard],
   templateUrl: './settings.html',
 })
 export class Settings {
@@ -104,6 +106,9 @@ export class Settings {
   // ---- ID Cards (Settings ▸ ID Cards, ADR-0013): everyone who can see cards; edited by Super Admin and Admins who make cards ----
   private readonly digitalIdService = inject(DigitalIdService);
   readonly showDigitalIds = this.digitalIdService.canView;
+  // ---- Care operations (Settings ▸ Care Operations, ADR-0016): Super Admin, and only when the feature is available ----
+  private readonly careService = inject(CareOperationsService);
+  readonly showCareOperations = this.careService.canManageSettings;
   /** Stripe / QuickBooks OAuth return values (?stripe= / ?qbo=). */
   readonly stripeReturn = signal<string | null>(null);
   readonly qboReturn = signal<string | null>(null);
@@ -130,6 +135,8 @@ export class Settings {
       t.push({ id: 'smart-scheduler', label: 'Smart Scheduler', icon: 'M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.4 6.6L21 12l-6.6 2.4L12 21l-2.4-6.6L3 12l6.6-2.4L12 3z' });
     if (this.showDigitalIds())
       t.push({ id: 'digital-ids', label: 'ID Cards', icon: 'M4 5h16a1 1 0 011 1v12a1 1 0 01-1 1H4a1 1 0 01-1-1V6a1 1 0 011-1zM8 13a2 2 0 100-4 2 2 0 000 4zM5.5 16.5a2.5 2.5 0 015 0M14 10h4M14 14h4' });
+    if (this.showCareOperations())
+      t.push({ id: 'care-operations', label: 'Care Operations', icon: 'M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4' });
     if (this.showClients_())
       t.push({ id: 'clients', label: 'Clients & Visits', icon: 'M17 20h5v-2a4 4 0 00-3-3.87M9 20H4v-2a4 4 0 013-3.87m6-1.13a4 4 0 10-4-4 4 4 0 004 4z' });
     if (this.showClients_())
@@ -487,6 +494,8 @@ export class Settings {
     this.smartSchedulerService.loadAccess().pipe(takeUntilDestroyed()).subscribe();
     // ID card access decides whether the ID Cards tab is shown.
     this.digitalIdService.loadAccess().pipe(takeUntilDestroyed()).subscribe();
+    // Care operations access decides whether the Care Operations tab is shown.
+    this.careService.loadAccess().pipe(takeUntilDestroyed()).subscribe();
     // ?tab=… opens that tab; ?stripe= / ?qbo= come back from the Stripe / QuickBooks connect flows.
     const q = this.route.snapshot.queryParamMap;
     this.pendingTab.set(q.get('tab'));

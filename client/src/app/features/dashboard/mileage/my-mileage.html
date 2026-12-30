@@ -1,0 +1,113 @@
+<!-- WorkProvider360 - Multi-tenant SaaS platform. Care operations (ADR-0016). -->
+<section class="mx-auto max-w-3xl">
+  <div class="flex flex-wrap items-start justify-between gap-4">
+    <div>
+      <h1 class="text-2xl font-extrabold tracking-tight text-slate-900">My mileage</h1>
+      <p class="mt-1 text-sm text-slate-500">Your trips between clients. Your office approves them.</p>
+    </div>
+    <button type="button" class="wp-btn-primary !px-4 !py-2.5" (click)="add()">Add trip</button>
+  </div>
+
+  <app-alert type="error" [message]="error()" />
+
+  <div class="mt-6 flex flex-wrap items-end gap-3">
+    <div>
+      <label class="wp-label" for="mm-fr">From</label>
+      <input id="mm-fr" type="date" class="wp-input !bg-white !py-2" [ngModel]="from()" (ngModelChange)="from.set($event ?? ''); load()" />
+    </div>
+    <div>
+      <label class="wp-label" for="mm-to">To</label>
+      <input id="mm-to" type="date" class="wp-input !bg-white !py-2" [min]="from()" [ngModel]="to()" (ngModelChange)="to.set($event ?? ''); load()" />
+    </div>
+  </div>
+
+  @if (loading() && !items().length) {
+    <p class="py-16 text-center text-sm text-slate-400" role="status">Loading…</p>
+  } @else if (error()) {
+    <div class="wp-card mt-4 py-14 text-center text-sm text-slate-500">Your trips could not be loaded. <button type="button" class="wp-link" (click)="load()">Try again</button></div>
+  } @else {
+    <ul class="mt-4 space-y-3">
+      @for (m of items(); track m.mileageId) {
+        <li class="wp-card !p-4">
+          <div class="flex flex-wrap items-start justify-between gap-2">
+            <div class="min-w-0">
+              <p class="text-xs text-slate-500">{{ m.travelDate | date: 'mediumDate' }}</p>
+              <p class="break-words font-semibold text-slate-800">{{ m.fromText }} → {{ m.toText }}</p>
+            </div>
+            <span class="rounded-full px-2.5 py-1 text-xs font-semibold" [class]="statusClass[m.status]">{{ m.status }}</span>
+          </div>
+          <p class="mt-1 text-sm text-slate-600">{{ m.distance | number: '1.0-2' }} {{ unit(m.unit) }} × {{ m.rate | number: '1.2-3' }} = <span class="font-semibold">{{ m.amount | currency: 'USD' }}</span></p>
+          @if (m.note) { <p class="mt-1 whitespace-pre-line text-xs text-slate-500">{{ m.note }}</p> }
+          @if (m.decisionNote) { <p class="mt-2 whitespace-pre-line rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600">{{ m.decidedByName || 'Office' }}: {{ m.decisionNote }}</p> }
+          @if (m.status === 'Pending') {
+            <div class="mt-3 flex gap-2">
+              <button type="button" class="wp-btn-ghost !px-3 !py-1.5 text-xs" [disabled]="busy()" (click)="edit(m)">Edit</button>
+              <button type="button" class="wp-btn-ghost !px-3 !py-1.5 text-xs !text-red-600" [disabled]="busy()" (click)="deleting.set(m)">Delete</button>
+            </div>
+          }
+        </li>
+      } @empty {
+        <li class="wp-card py-14 text-center text-sm text-slate-500">No trips in this period.</li>
+      }
+    </ul>
+  }
+</section>
+
+@if (formOpen()) {
+  <div class="fixed inset-0 z-[90] flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="mm-title">
+    <div class="fixed inset-0 bg-slate-900/50" (click)="formOpen.set(false)"></div>
+    <form class="relative z-10 max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl" (ngSubmit)="save()">
+      <h2 id="mm-title" class="text-lg font-bold text-slate-900">{{ id() ? 'Edit trip' : 'Add trip' }}</h2>
+      <app-alert type="error" [message]="formError()" />
+      <div class="mt-4 space-y-4">
+        <div>
+          <label class="wp-label" for="mm-date">Date *</label>
+          <input id="mm-date" name="date" type="date" class="wp-input !py-2" [min]="oldest" [max]="today" [ngModel]="date()" (ngModelChange)="setDate($event ?? '')" />
+        </div>
+
+        @if (suggestions().length) {
+          <div class="rounded-xl border border-brand-100 bg-brand-50/50 p-3">
+            <p class="text-sm font-semibold text-slate-800">Trips between your visits of this day</p>
+            <p class="text-xs text-slate-500">The distance shown is a straight line on the map. The real road is longer: enter the distance you really drove.</p>
+            <ul class="mt-2 space-y-2">
+              @for (s of suggestions(); track $index) {
+                <li class="flex items-center justify-between gap-3 text-sm">
+                  <span class="min-w-0 break-words text-slate-700">{{ s.fromText }} → {{ s.toText }}@if (s.straightLineDistance != null) { <span class="block text-xs text-slate-500">{{ s.straightLineDistance | number: '1.0-1' }} {{ unit(s.unit) }} straight line</span> }</span>
+                  <button type="button" class="wp-btn-ghost shrink-0 !px-3 !py-1.5 text-xs" (click)="use(s)" [attr.aria-label]="'Use the trip from ' + s.fromText + ' to ' + s.toText">{{ isUsed(s) ? 'Used' : 'Use' }}</button>
+                </li>
+              }
+            </ul>
+          </div>
+        }
+
+        <div>
+          <label class="wp-label" for="mm-from">From *</label>
+          <input id="mm-from" name="from" class="wp-input !py-2" maxlength="200" [ngModel]="fromText()" (ngModelChange)="setPlace('from', $event)" />
+        </div>
+        <div>
+          <label class="wp-label" for="mm-dest">To *</label>
+          <input id="mm-dest" name="dest" class="wp-input !py-2" maxlength="200" [ngModel]="toText()" (ngModelChange)="setPlace('to', $event)" />
+        </div>
+        <div>
+          <label class="wp-label" for="mm-dist">Distance you drove ({{ unit(access()?.mileageUnit) }}) *</label>
+          <input id="mm-dist" name="distance" type="number" inputmode="decimal" min="0.1" max="1000" step="any" class="wp-input !py-2" [ngModel]="distance()" (ngModelChange)="distance.set($event)" />
+          @if (access(); as a) {
+            <p class="mt-1 text-xs text-slate-500">Rate now: {{ a.mileageRate | number: '1.2-3' }} per {{ unitName(a.mileageUnit) }}.@if (estimate(); as e) { About {{ e | currency: 'USD' }} for this trip. }</p>
+          }
+        </div>
+        <div>
+          <label class="wp-label" for="mm-note">Note (optional)</label>
+          <textarea id="mm-note" name="note" rows="2" maxlength="500" class="wp-input" [ngModel]="note()" (ngModelChange)="note.set($event)"></textarea>
+        </div>
+      </div>
+      <div class="mt-5 flex justify-end gap-2">
+        <button type="button" class="wp-btn-ghost" (click)="formOpen.set(false)">Cancel</button>
+        <button type="submit" class="wp-btn-primary" [disabled]="busy()">{{ busy() ? 'Saving…' : 'Save trip' }}</button>
+      </div>
+    </form>
+  </div>
+}
+
+@if (deleting(); as m) {
+  <app-confirm-dialog title="Delete this trip?" [message]="m.fromText + ' → ' + m.toText + ' is deleted. This cannot be undone.'" confirmLabel="Delete" tone="danger" (confirmed)="remove()" (cancelled)="deleting.set(null)" />
+}
