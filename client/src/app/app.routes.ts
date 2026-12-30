@@ -8,6 +8,7 @@
 
 import { Routes } from '@angular/router';
 import { authGuard } from './core/guards/auth.guard';
+import { careGuard } from './core/guards/care.guard';
 import { portalAuthGuard } from './core/guards/portal-auth.guard';
 import { roleGuard } from './core/guards/role.guard';
 import { trainingAuthGuard, trainingRoleGuard } from './core/guards/training-auth.guard';
@@ -297,6 +298,77 @@ export const routes: Routes = [
         title: 'My ID card · WorkProvider360',
       },
       { path: 'digital-ids/settings', pathMatch: 'full', redirectTo: '/dashboard/settings?tab=digital-ids' },
+      // Care operations (ADR-0016); careGuard also checks GET care-operations/access
+      {
+        path: 'care-plans',
+        canActivate: [roleGuard, careGuard],
+        data: { roles: ['SuperAdmin', 'Admin', 'Manager'], care: 'carePlans' },
+        loadComponent: () => import('./features/dashboard/care-plans/care-plans').then((m) => m.CarePlans),
+        title: 'Care plans · WorkProvider360',
+      },
+      {
+        path: 'care-plans/new',
+        canActivate: [roleGuard, careGuard],
+        data: { roles: ['SuperAdmin', 'Admin', 'Manager'], care: 'carePlans', careWrite: true },
+        loadComponent: () => import('./features/dashboard/care-plans/care-plan-editor').then((m) => m.CarePlanEditor),
+        title: 'New care plan · WorkProvider360',
+      },
+      {
+        path: 'care-plans/:id',
+        canActivate: [roleGuard, careGuard],
+        data: { roles: ['SuperAdmin', 'Admin', 'Manager'], care: 'carePlans' },
+        loadComponent: () => import('./features/dashboard/care-plans/care-plan-detail').then((m) => m.CarePlanDetail),
+        title: 'Care plan · WorkProvider360',
+      },
+      {
+        path: 'care-plans/:id/edit',
+        canActivate: [roleGuard, careGuard],
+        data: { roles: ['SuperAdmin', 'Admin', 'Manager'], care: 'carePlans', careWrite: true },
+        loadComponent: () => import('./features/dashboard/care-plans/care-plan-editor').then((m) => m.CarePlanEditor),
+        title: 'Edit care plan · WorkProvider360',
+      },
+      {
+        path: 'clock-checks',
+        canActivate: [roleGuard, careGuard],
+        data: { roles: ['SuperAdmin', 'Admin', 'Manager'], care: 'clockChecks' },
+        loadComponent: () => import('./features/dashboard/clock-checks/clock-checks').then((m) => m.ClockChecks),
+        title: 'Clock checks · WorkProvider360',
+      },
+      {
+        path: 'credentials',
+        canActivate: [roleGuard, careGuard],
+        data: { roles: ['SuperAdmin', 'Admin', 'Manager'], care: 'credentials' },
+        loadComponent: () => import('./features/dashboard/credentials/credentials').then((m) => m.Credentials),
+        title: 'Licences & certificates · WorkProvider360',
+      },
+      {
+        path: 'my-credentials',
+        canActivate: [roleGuard, careGuard],
+        data: { roles: ['SuperAdmin', 'Admin', 'Manager', 'User'], care: 'own' },
+        loadComponent: () => import('./features/dashboard/credentials/my-credentials').then((m) => m.MyCredentials),
+        title: 'My licences · WorkProvider360',
+      },
+      {
+        path: 'mileage',
+        canActivate: [roleGuard, careGuard],
+        data: { roles: ['SuperAdmin', 'Admin', 'Manager'], care: 'mileage' },
+        loadComponent: () => import('./features/dashboard/mileage/mileage').then((m) => m.Mileage),
+        title: 'Mileage · WorkProvider360',
+      },
+      {
+        path: 'my-mileage',
+        canActivate: [roleGuard, careGuard],
+        data: { roles: ['SuperAdmin', 'Admin', 'Manager', 'User'], care: 'own' },
+        loadComponent: () => import('./features/dashboard/mileage/my-mileage').then((m) => m.MyMileage),
+        title: 'My mileage · WorkProvider360',
+      },
+      {
+        path: 'payroll',
+        canActivate: [roleGuard, careGuard],
+        data: { roles: ['SuperAdmin', 'Admin', 'Manager'], care: 'payroll' },
+        loadComponent: () => import('./features/dashboard/payroll/payroll').then((m) => m.Payroll),
+        title: 'Payroll · WorkProvider360',
+      },
       {
         path: 'visit-exceptions',
         canActivate: [roleGuard],

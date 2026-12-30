@@ -17,9 +17,11 @@ export const HELP_TOPICS = [
   'Getting started',
   'Roles & access',
   'Team',
+  'Licences & certificates',
   'Applications',
   'Offices',
   'Clients',
+  'Care plans & visit tasks',
   'Client portal',
   'Skills & services',
   'Payers',
@@ -30,6 +32,7 @@ export const HELP_TOPICS = [
   'Compatibility & suggestions',
   'Smart Scheduler',
   'Missed clock-ins',
+  'Clock checks',
   'Calendar feed',
   'Time tracking & visits',
   'Approvals',
@@ -39,6 +42,8 @@ export const HELP_TOPICS = [
   'Eligibility',
   'Online payments & QuickBooks',
   'Accounting & payroll',
+  'Payroll export',
+  'Mileage',
   'Point of sale',
   'Meetings',
   'Custom messages',
@@ -74,6 +79,13 @@ export const HELP_FAQS: HelpFaq[] = [
   { topic: 'Team', q: 'What is on a team member’s profile?', a: 'Open a member from Team to see their details, profile information (address, qualifications, experience, emergency contact, hire date), skills (the services they can provide), weekly availability and their schedule, where you can add shifts for them directly.' },
   { topic: 'Team', q: 'How do I filter or message the team?', a: 'Filter the Team list by office and role; it is paginated. Each row can send the member an SMS (when SMS is configured).' },
 
+  // ---------------------------------------------------------------- Licences & certificates
+  { topic: 'Licences & certificates', q: 'What can I keep under Licences & certificates?', a: 'Professional licences, CPR, first aid, background checks, TB tests, driver’s licences, car insurance, training and other papers of your staff: the number, who issued it, the issue and expiry date, and one file (PDF, JPG or PNG, up to 5 MB). Open it under People → Licences & Certificates.' },
+  { topic: 'Licences & certificates', q: 'What do the statuses mean?', a: 'Valid: it expires in more than 30 days. Expires soon: 30 days or less. Expired: the expiry date has passed. No expiry date: no date was entered, so there are no reminders.' },
+  { topic: 'Licences & certificates', q: 'Who gets the reminders and when?', a: 'The person and their office, at about 07:00 in the agency’s time zone. A Super Admin sets the days in Settings → Care Operations, for example 30,7,0 for 30 days before, 7 days before and on the day itself. When you enter a new expiry date, the reminders start again.' },
+  { topic: 'Licences & certificates', q: 'Can caregivers see their own licences?', a: 'Yes. They open My Licences, see the expiry dates and can open their own file. They cannot change anything; the office does that.' },
+  { topic: 'Licences & certificates', q: 'Does an expired licence stop somebody from working?', a: 'No. The app shows it and sends reminders, but it does not remove visits or block scheduling. The office decides what to do.' },
+
   // ---------------------------------------------------------------- Applications
   { topic: 'Applications', q: 'How do people apply to join?', a: 'Share the public Apply page. Applicants fill in their details, requested role, qualifications, experience, skills, availability, expected salary and any custom questions set in Settings → Application Form.' },
   { topic: 'Applications', q: 'How are applications approved?', a: 'Open Applications, review the applicant and click Approve or Reject. Approving creates the account and emails a temporary password; rejecting emails a notice with the reason. Applications can be exported to PDF.' },
@@ -86,6 +98,14 @@ export const HELP_FAQS: HelpFaq[] = [
   { topic: 'Clients', q: 'How do I find and update clients?', a: 'Search and filter the Clients list by status (Active, On hold, Inactive) and service, then click View. On the client page you can edit details, change status and manage their schedule, care logs, payers and billing.' },
   { topic: 'Clients', q: 'What are the tabs on a client’s page?', a: 'Main (details and portal access), Schedule (calendar with “+ Add shift”), Care Logs (each visit’s clock-in/out, notes and signature), Payers (who pays and how) and Billing & Invoice (the client’s rates and invoices).' },
   { topic: 'Clients', q: 'Which caregivers can be assigned to a client?', a: 'When scheduling, the caregiver list shows each person’s office and skills. Settings → Clients & Visits can require the caregiver to be in the client’s office and/or to have the requested skill; caregivers who don’t match are labelled.' },
+
+  // ---------------------------------------------------------------- Care plans & visit tasks
+  { topic: 'Care plans & visit tasks', q: 'What is a care plan?', a: 'A list of tasks for a client, for example help with the shower, prepare lunch or go for a walk. You choose the days and the time of day of each task. The caregiver then sees the tasks of that day in the visit. A client can have more than one active plan.' },
+  { topic: 'Care plans & visit tasks', q: 'How do I make a care plan?', a: 'Open Clients & Care → Care Plans and click New care plan, or use “+ New care plan” on the Main tab of a client. Choose the client, a title and the start date, then add tasks. For each task enter what to do, choose the category, the days and the time of day, and tick Required when it is important. Use the arrows to change the order.' },
+  { topic: 'Care plans & visit tasks', q: 'How does a caregiver record the tasks?', a: 'Open the visit in the Scheduler. Under “Care tasks” click Done, or Not done and write why. Every click is saved at once. You can record tasks once the visit has started, and also after it is completed.' },
+  { topic: 'Care plans & visit tasks', q: 'What happens when I change or archive a plan?', a: 'Tasks that were already recorded stay in the visits as they were. A changed plan is used for visits from then on. An archived plan no longer shows its tasks in visits; you can reactivate it at any time.' },
+  { topic: 'Care plans & visit tasks', q: 'Can I use it to record medication?', a: 'No. A Medication task only reminds the caregiver. It is not a medication administration record, so keep that record where you keep it today.' },
+  { topic: 'Care plans & visit tasks', q: 'Who can see care plans?', a: 'Super Admins can always change them. For Admins and Managers a Super Admin chooses No access, Only see or See and change in Settings → Care Operations; they only see clients of their own office. Caregivers see the tasks of their own visits.' },
 
   // ---------------------------------------------------------------- Client portal
   { topic: 'Client portal', q: 'How do I give a client portal access?', a: 'Open the client’s Main tab and use the Portal access card: “Enable portal & email login” creates the login and emails it to the client and their active payers. “Resend credentials” emails a new temporary password, and “Disable” turns access off. The client needs an email address.' },
@@ -155,6 +175,12 @@ export const HELP_FAQS: HelpFaq[] = [
   { topic: 'Missed clock-ins', q: 'How are missed clock-ins detected?', a: 'Every few minutes the app checks visits in each office’s local time. If a caregiver has not clocked in 15 minutes after the start (or out 15 minutes after the end — both configurable in Settings → Scheduling), the visit is listed under Missed clock-ins and the caregiver and the office get a notification once. Visits the auto clock-in/out settings fill are skipped. A late clock-in resolves it automatically and records how late it was.' },
   { topic: 'Missed clock-ins', q: 'How do I resolve one?', a: 'Open Missed clock-ins and choose “Add time” (enter the real clock-in / clock-out and a reason), “No-show” (cancels the visit) or “Dismiss”. Resolved items stay in the list with who resolved them and how.' },
 
+  // ---------------------------------------------------------------- Clock checks
+  { topic: 'Clock checks', q: 'What are clock checks?', a: 'When a caregiver clocks in or out, the app compares the location of the phone with the client’s address. The office gets a warning when the caregiver was too far away. You find the list under Scheduling → Clock Checks. The caregiver is never stopped from clocking in or out.' },
+  { topic: 'Clock checks', q: 'Why does a check say too far when the caregiver was there?', a: 'Phone locations are often wrong inside buildings, sometimes by 100 meters or more. The map position of the client’s address can be wrong too. Ask the caregiver first, then click Mark reviewed and write a note. If it happens often, a Super Admin can set a larger distance in Settings → Care Operations.' },
+  { topic: 'Clock checks', q: 'What does Offline mean?', a: 'The caregiver clocked in or out in the mobile app without internet. The phone kept the time and sent it later. The office reviews all of these times. A time that is too old or in the future is not saved as a clock time; it stays in the list so that you can correct the visit by hand.' },
+  { topic: 'Clock checks', q: 'Does Mark reviewed change the clock time?', a: 'No. It only shows that somebody looked at it, with your name and note. Correct the time in the visit itself.' },
+
   // ---------------------------------------------------------------- Calendar feed
   { topic: 'Calendar feed', q: 'Can I see my visits in Google, Apple or Outlook calendar?', a: 'Yes. In My Profile → Calendar feed click “Create link” and copy it. In Google Calendar use Other calendars → + → From URL; in Apple Calendar File → New Calendar Subscription; in Outlook Add calendar → Subscribe from web. Your visits from two weeks ago to three months ahead appear at the agency’s local time. Calendar apps refresh subscribed calendars on their own schedule (Google can take several hours).' },
   { topic: 'Calendar feed', q: 'Is the calendar link private?', a: 'The link contains a secret code: anyone who has it can see your visits, so do not share it. “Regenerate” makes a new link and stops the old one; “Turn off” disables it.' },
@@ -202,6 +228,19 @@ export const HELP_FAQS: HelpFaq[] = [
   { topic: 'Accounting & payroll', q: 'What can I do in Accounting?', a: 'Super Admins pay Admins and Managers their salary (Salaries), pay Users their shift pay for a date range (Shift Pay), invoice clients (Client Invoices) and review everything paid (Paid Invoices). Every payment creates a PDF invoice stamped PAID that is emailed to the recipient.' },
   { topic: 'Accounting & payroll', q: 'How do online payments work?', a: '“Pay online” uses Stripe checkout; when payment completes you return to Accounting and the payment is recorded and emailed. “Cash” records it immediately.' },
   { topic: 'Accounting & payroll', q: 'Why does Shift Pay show “not approved”?', a: 'Shift Pay shows how many of each worker’s shifts are approved. Paying with unapproved shifts opens a popup: pay approved shifts only, or everything when your role may pay for unapproved shifts.' },
+
+  // ---------------------------------------------------------------- Payroll export
+  { topic: 'Payroll export', q: 'How do I make a payroll file?', a: 'Open Billing & Finance → Payroll, choose the first and last day (up to 92 days) and check the table and the yellow notes. Then choose Summary (one line per person) or Detail and click Download CSV. The last 50 exports are listed at the bottom of the page.' },
+  { topic: 'Payroll export', q: 'Can I import the file in my payroll program?', a: 'The file is a plain CSV, which most payroll programs can import after you match the columns. It is not a certified connection to ADP, Gusto, Paychex or another company. Check the amounts after the import.' },
+  { topic: 'Payroll export', q: 'What is the payroll ID?', a: 'The number or code of a person in your payroll program. Click Add or Change next to the person in the table. Two people cannot have the same payroll ID.' },
+  { topic: 'Payroll export', q: 'How is overtime calculated?', a: 'Overtime is the time worked beyond the planned length of a visit, paid with the overtime rate of that visit. Weekly overtime (more than 40 hours in a week) is not calculated, so check it in your payroll program.' },
+  { topic: 'Payroll export', q: 'Does an export lock the visits?', a: 'No. Visits and trips can still change after an export. If something changed, make the file again.' },
+
+  // ---------------------------------------------------------------- Mileage
+  { topic: 'Mileage', q: 'How do I enter a trip?', a: 'Open My Mileage and click Add trip. Choose the date, enter where you started and where you went, and the distance you really drove. You can enter trips up to 60 days back.' },
+  { topic: 'Mileage', q: 'Why is the suggested distance shorter than my trip?', a: 'When you have several visits on one day, the app suggests the trips between them. The distance it shows is a straight line on the map. The road is always longer, so enter the distance you really drove.' },
+  { topic: 'Mileage', q: 'Who approves trips?', a: 'Somebody in the office who may change Mileage. Nobody can approve their own trip. When a trip is rejected you see the reason. You can change or delete a trip only while it is Pending.' },
+  { topic: 'Mileage', q: 'How is the amount calculated?', a: 'Distance × the rate your agency set in Settings → Care Operations. The rate is saved with the trip, so a new rate does not change old trips. Approved trips are added to the payroll of the period they were driven in.' },
 
   // ---------------------------------------------------------------- Point of sale
   { topic: 'Point of sale', q: 'What is Point of Sale?', a: 'A sandbox for charging a customer’s card (Super Admin and Admin). It shows transactions and an earnings summary; the platform earns a percentage-plus-fixed fee on approved sales (set in its fee settings). No real money is charged.' },

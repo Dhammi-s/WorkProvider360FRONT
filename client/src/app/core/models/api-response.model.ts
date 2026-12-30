@@ -25,6 +25,8 @@ export interface ApiError extends Error {
   status?: number;
   apiMessage?: string | null;
   apiErrors?: string[];
+  /** The raw answer of a failed file request (responseType 'blob'). */
+  apiBlob?: Blob;
 }
 
 /** Server message + errors[] lines of a failed call (falls back to the error message). */

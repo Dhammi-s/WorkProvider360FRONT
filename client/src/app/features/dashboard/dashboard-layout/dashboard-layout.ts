@@ -33,6 +33,8 @@ import { MessageService } from '../../../core/services/message.service';
 import { SafetyService } from '../../../core/services/safety.service';
 import { SmartSchedulerService } from '../../../core/services/smart-scheduler.service';
 import { DigitalIdService } from '../../../core/services/digital-id.service';
+import { CareOperationsService } from '../../../core/services/care-operations.service';
+import { CareFeature } from '../../../core/models/care-operations.model';
 import { MonitoringAuthService } from '../../monitoring/auth/monitoring-auth.service';
 
 interface NavItem {
@@ -61,6 +63,8 @@ interface NavItem {
   smartScheduler?: boolean;
   /** Digital ID cards (ADR-0013): 'view' see cards, 'settings' change settings, 'own' open the own card. */
   digitalIds?: 'view' | 'settings' | 'own';
+  /** Care operations (ADR-0016): the feature the role must be able to see, or 'own' for the person's own page. */
+  care?: CareFeature | 'own';
   /** Chat (ADR-0014): shows the number of unread messages. */
   chat?: boolean;
   /** Highlight only on an exact URL match (a section's landing page whose siblings live below it). */
@@ -100,6 +104,7 @@ export class DashboardLayout {
   private readonly safetyService = inject(SafetyService);
   private readonly smartSchedulerService = inject(SmartSchedulerService);
   private readonly digitalIdService = inject(DigitalIdService);
+  private readonly careService = inject(CareOperationsService);
   private readonly chatService = inject(ChatService);
   /** Separate Development Monitoring session (never mixed with the main-app auth). */
   private readonly monitoringAuth = inject(MonitoringAuthService);
@@ -183,6 +188,7 @@ export class DashboardLayout {
     }
     this.chatService.connect();
     this.digitalIdService.loadAccess().subscribe(); // every staff role: own card
+    this.careService.loadAccess().subscribe(); // every staff role: own licences and mileage
     // Message access (send / view / recent failures) for every staff role; force a fresh read per sign-in.
     this.messageService.loadAccess(true).subscribe();
     this.users.getMe().subscribe({
@@ -224,12 +230,15 @@ export class DashboardLayout {
         { label: 'Team', hint: 'Manage staff, roles and access', path: '/dashboard/users', icon: 'M17 20h5v-2a4 4 0 00-3-3.87M9 20H4v-2a4 4 0 013-3.87m6-1.13a4 4 0 10-4-4 4 4 0 004 4z', roles: ['SuperAdmin', 'Admin', 'Manager'] },
         { label: 'Applications', hint: 'Review incoming job applications', path: '/dashboard/applications', icon: 'M9 12h6m-6 4h6m2 4H7a2 2 0 01-2-2V6a2 2 0 012-2h5l5 5v9a2 2 0 01-2 2z', roles: ['SuperAdmin', 'Admin'] },
         { label: 'Offices', hint: 'Branches and office locations', path: '/dashboard/offices', icon: 'M3 21h18M5 21V7l7-4 7 4v14M9 9h1m4 0h1M9 13h1m4 0h1M9 17h1m4 0h1', roles: ['SuperAdmin', 'Admin'] },
+        { label: 'Licences & Certificates', hint: 'Staff licences, CPR, checks and their expiry dates', path: '/dashboard/credentials', icon: 'M9 12l2 2 4-4M7.8 4.7a3.4 3.4 0 002-.8 3.4 3.4 0 014.4 0 3.4 3.4 0 002 .8 3.4 3.4 0 013.1 3.1 3.4 3.4 0 00.8 2 3.4 3.4 0 010 4.4 3.4 3.4 0 00-.8 2 3.4 3.4 0 01-3.1 3.1 3.4 3.4 0 00-2 .8 3.4 3.4 0 01-4.4 0 3.4 3.4 0 00-2-.8 3.4 3.4 0 01-3.1-3.1 3.4 3.4 0 00-.8-2 3.4 3.4 0 010-4.4 3.4 3.4 0 00.8-2 3.4 3.4 0 013.1-3.1z', roles: ['SuperAdmin', 'Admin', 'Manager'], care: 'credentials' },
+        { label: 'My Licences', hint: 'Your own licences and certificates', path: '/dashboard/my-credentials', icon: 'M9 12l2 2 4-4M7.8 4.7a3.4 3.4 0 002-.8 3.4 3.4 0 014.4 0 3.4 3.4 0 002 .8 3.4 3.4 0 013.1 3.1 3.4 3.4 0 00.8 2 3.4 3.4 0 010 4.4 3.4 3.4 0 00-.8 2 3.4 3.4 0 01-3.1 3.1 3.4 3.4 0 00-2 .8 3.4 3.4 0 01-4.4 0 3.4 3.4 0 00-2-.8 3.4 3.4 0 01-3.1-3.1 3.4 3.4 0 00-.8-2 3.4 3.4 0 010-4.4 3.4 3.4 0 00.8-2 3.4 3.4 0 013.1-3.1z', roles: ['SuperAdmin', 'Admin', 'Manager', 'User'], care: 'own' },
       ],
     },
     {
       label: 'Clients & Care', hint: 'Clients, payers, authorizations and services', icon: 'M4.3 12.7a4.5 4.5 0 016.4-6.4L12 7.6l1.3-1.3a4.5 4.5 0 116.4 6.4L12 20.3l-7.7-7.6z',
       children: [
         { label: 'Clients', hint: 'Client profiles and care details', path: '/dashboard/clients', icon: 'M17 20h5v-2a4 4 0 00-3-3.87M9 20H4v-2a4 4 0 013-3.87m6-1.13a4 4 0 10-4-4 4 4 0 004 4z', roles: ['SuperAdmin', 'Admin', 'Manager'] },
+        { label: 'Care Plans', hint: 'What caregivers do in each visit', path: '/dashboard/care-plans', icon: 'M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4', roles: ['SuperAdmin', 'Admin', 'Manager'], care: 'carePlans' },
         { label: 'Payers', hint: 'Insurance and billing payers', path: '/dashboard/payers', icon: 'M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z', roles: ['SuperAdmin', 'Admin', 'Manager'] },
         { label: 'Authorizations', hint: 'Payer coverage, periods and authorized hours', path: '/dashboard/authorizations', icon: 'M9 12l2 2 4-4m5.6-3.1A12 12 0 0112 2.9 12 12 0 003.4 7.9 12 12 0 003 12c0 5.2 3.4 9.6 8 11 4.6-1.4 8-5.8 8-11 0-1.4-.2-2.8-.6-4.1z', roles: ['SuperAdmin', 'Admin', 'Manager'], authorizations: true },
         { label: 'Skills & Services', hint: 'Service types and caregiver skills', path: '/dashboard/service-types', icon: 'M12 2l2.4 7.4H22l-6 4.4 2.3 7.2L12 16.6 5.7 21l2.3-7.2-6-4.4h7.6L12 2z', roles: ['SuperAdmin', 'Admin', 'Manager'] },
@@ -243,6 +252,7 @@ export class DashboardLayout {
         { label: 'Open Shifts', hint: 'Unassigned visits offered to caregivers', path: '/dashboard/open-shifts', icon: 'M12 8v4l3 3M3 12a9 9 0 1018 0 9 9 0 00-18 0zM16 3.5l2 2', roles: ['SuperAdmin', 'Admin', 'Manager', 'User'] },
         { label: 'Smart Scheduler', hint: 'Fill open shifts automatically and review the proposals', path: '/dashboard/smart-scheduler', icon: 'M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.4 6.6L21 12l-6.6 2.4L12 21l-2.4-6.6L3 12l6.6-2.4L12 3z', roles: ['SuperAdmin', 'Admin', 'Manager'], smartScheduler: true },
         { label: 'Missed Clock-ins', hint: 'Visits with a missed clock-in or clock-out', path: '/dashboard/visit-exceptions', icon: 'M12 9v4m0 4h.01M10.3 3.9L1.8 18a2 2 0 001.7 3h17a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z', roles: ['SuperAdmin', 'Admin', 'Manager'] },
+        { label: 'Clock Checks', hint: 'Clock times far from the client or sent later', path: '/dashboard/clock-checks', icon: 'M17.7 16.7L13.4 21a2 2 0 01-2.8 0l-4.3-4.3a8 8 0 1111.4 0zM15 11a3 3 0 11-6 0 3 3 0 016 0z', roles: ['SuperAdmin', 'Admin', 'Manager'], care: 'clockChecks' },
         { label: 'Live Map', hint: 'Track caregivers in real time', path: '/dashboard/live-map', icon: 'M9 20l-5.4 1.8a1 1 0 01-1.3-1V5.5a1 1 0 01.7-1L9 3m0 17l6-2m-6 2V3m6 15l5.4 1.8a1 1 0 001.3-1V4.5a1 1 0 00-.7-1L15 1.7m0 16.3V3.7m0 0L9 3M12 11a2 2 0 100-4 2 2 0 000 4z', roles: ['SuperAdmin', 'Admin', 'Manager'] },
       ],
     },
@@ -271,6 +281,9 @@ export class DashboardLayout {
         { label: 'Billing', hint: 'Invoices, payments, AR, claims and eligibility', path: '/dashboard/billing', icon: 'M9 14l6-6m-5.5.5h.01m4.99 5h.01M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16l3.5-2 3.5 2 3.5-2 3.5 2z', roles: ['SuperAdmin', 'Admin', 'Manager'], billing: true },
         { label: 'Accounting', hint: 'Ledgers, invoices and payments', path: '/dashboard/accounting', icon: 'M12 8c-1.7 0-3 .9-3 2s1.3 2 3 2 3 .9 3 2-1.3 2-3 2m0-8V6m0 12v-2M5 21h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v14a2 2 0 002 2z', roles: ['SuperAdmin'] },
         { label: 'Point of Sale', hint: 'Sell products and services', path: '/dashboard/pos', icon: 'M3 3h2l.4 2M7 13h10l3-8H6.4M7 13L5.4 5M7 13l-2 4h12M9 21a1 1 0 100-2 1 1 0 000 2zm8 0a1 1 0 100-2 1 1 0 000 2z', roles: ['SuperAdmin', 'Admin'] },
+        { label: 'Payroll', hint: 'Hours, pay and mileage as a file for your payroll company', path: '/dashboard/payroll', icon: 'M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z', roles: ['SuperAdmin', 'Admin', 'Manager'], care: 'payroll' },
+        { label: 'Mileage', hint: 'Approve travel between clients', path: '/dashboard/mileage', icon: 'M5 17a2 2 0 104 0 2 2 0 00-4 0zm10 0a2 2 0 104 0 2 2 0 00-4 0zM5 17H3v-5l2-5h11l3 5h2v5h-2m-4 0H9M3 12h16', roles: ['SuperAdmin', 'Admin', 'Manager'], care: 'mileage' },
+        { label: 'My Mileage', hint: 'Your own trips between clients', path: '/dashboard/my-mileage', icon: 'M5 17a2 2 0 104 0 2 2 0 00-4 0zm10 0a2 2 0 104 0 2 2 0 00-4 0zM5 17H3v-5l2-5h11l3 5h2v5h-2m-4 0H9M3 12h16', roles: ['SuperAdmin', 'Admin', 'Manager', 'User'], care: 'own' },
       ],
     },
     {
@@ -329,6 +342,7 @@ export class DashboardLayout {
       (!item.safety || safetyOk) &&
       (!item.smartScheduler || smartOk) &&
       (!item.digitalIds || idsOk[item.digitalIds]) &&
+      (!item.care || (item.care === 'own' ? this.careService.available() : this.careService.canView(item.care))) &&
       (!item.monitoring || monitoringOk) &&
       (!item.training || trainingOk);
 

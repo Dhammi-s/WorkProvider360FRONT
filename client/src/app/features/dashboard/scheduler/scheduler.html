@@ -639,6 +639,9 @@
               </div>
             }
 
+            <!-- Care tasks of this visit (ADR-0016); shows nothing without tasks or access -->
+            <app-visit-tasks [scheduleId]="d.schedule.scheduleId" [isMine]="isMine(d.schedule)" />
+
             <!-- Time entries -->
             <div class="mt-5">
               <div class="flex items-center justify-between">

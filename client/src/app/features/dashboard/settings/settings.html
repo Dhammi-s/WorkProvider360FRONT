@@ -315,6 +315,11 @@
           <app-digital-id-settings />
         }
 
+        <!-- ===================== Care operations ===================== -->
+        @if (activeTab() === 'care-operations' && showCareOperations()) {
+          <app-care-operations-settings />
+        }
+
         <!-- ===================== Meetings ===================== -->
         @if (activeTab() === 'meetings') {
           <div class="wp-card">
